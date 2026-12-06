@@ -29,6 +29,7 @@ const mapControlIcons = {
   expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>',
   collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/></svg>',
   layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>',
+  share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>',
 };
 
 function updateMapViewControls() {
@@ -48,6 +49,67 @@ function updateMapViewControls() {
     backgroundButton.setAttribute('aria-label', label);
     backgroundButton.setAttribute('title', label);
     backgroundButton.setAttribute('aria-pressed', String(showBackground));
+  }
+
+  const shareButton = $('share-map');
+  if (shareButton) {
+    shareButton.setAttribute('aria-label', '分享日本铁路地图');
+    shareButton.setAttribute('title', '分享日本铁路地图');
+  }
+}
+
+function buildMapShareUrl() {
+  const url = new URL('./index.html', location.href);
+  url.searchParams.set('geometry', geometrySource);
+  url.searchParams.set('select', selectionPurpose);
+  if (fixedOriginName) url.searchParams.set('fixedOrigin', fixedOriginName);
+  if (origin) {
+    url.searchParams.set('origin', origin.name);
+    url.searchParams.set('originIds', JSON.stringify(origin.ids));
+  }
+  if (picked) {
+    url.searchParams.set('destination', picked.name);
+    url.searchParams.set('destinationIds', JSON.stringify(picked.ids));
+  }
+  const center = map.getCenter();
+  url.searchParams.set('center', `${center.lat.toFixed(6)},${center.lng.toFixed(6)}`);
+  url.searchParams.set('zoom', String(map.getZoom()));
+  return url.href;
+}
+
+async function copyMapShareUrl(url) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(url);
+    return;
+  }
+  const field = document.createElement('textarea');
+  field.value = url;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.append(field);
+  field.select();
+  const copied = document.execCommand('copy');
+  field.remove();
+  if (!copied) throw new Error('copy unavailable');
+}
+
+async function shareMap() {
+  const url = buildMapShareUrl();
+  const title = '日本铁路地图 | Japan Rail Map';
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text: title, url });
+      return;
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+    }
+  }
+  try {
+    await copyMapShareUrl(url);
+    status('地图链接已复制，可粘贴到 WhatsApp。');
+  } catch {
+    window.prompt('复制地图分享链接', url);
   }
 }
 
@@ -79,6 +141,10 @@ function addMapViewControls() {
       backgroundButton.type = 'button';
       backgroundButton.id = 'background-toggle';
       backgroundButton.innerHTML = mapControlIcons.layers;
+      const shareButton = L.DomUtil.create('button', 'map-view-button', container);
+      shareButton.type = 'button';
+      shareButton.id = 'share-map';
+      shareButton.innerHTML = mapControlIcons.share;
 
       L.DomEvent.disableClickPropagation(container);
       L.DomEvent.disableScrollPropagation(container);
@@ -97,6 +163,10 @@ function addMapViewControls() {
         source.value = geometrySource === 'official' ? 'site' : 'official';
         source.dispatchEvent(new Event('change', { bubbles: true }));
         map.setView(center, zoom, { animate: false });
+      });
+      L.DomEvent.on(shareButton, 'click', (event) => {
+        L.DomEvent.stop(event);
+        void shareMap();
       });
       return container;
     },
@@ -719,6 +789,16 @@ async function init() {
   }
   if (origin) map.setView([origin.lat, origin.lng], 14);
   else if (picked) map.setView([picked.lat, picked.lng], 14);
+  const requestedCenter = params.get('center')?.split(',').map(Number);
+  const requestedZoom = Number(params.get('zoom'));
+  if (requestedCenter?.length === 2
+      && requestedCenter.every(Number.isFinite)
+      && Math.abs(requestedCenter[0]) <= 85
+      && Math.abs(requestedCenter[1]) <= 180
+      && Number.isFinite(requestedZoom)
+      && requestedZoom >= 4 && requestedZoom <= 18) {
+    map.setView(requestedCenter, requestedZoom);
+  }
   $('station-search').disabled = false;
   $('geometry-source').value = geometrySource;
   syncGeometryBackground();
