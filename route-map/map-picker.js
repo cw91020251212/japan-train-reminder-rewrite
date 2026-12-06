@@ -17,12 +17,12 @@ let originRoutes = [];
 let activeRoute = null;
 let originRoute = null;
 let pickedRoute = null;
-let geometrySource = 'site';
-let officialManifest = null;
-const officialFeatures = new Map();
-const officialLoads = new Map();
-const officialAttempted = new Set();
-let officialManifestPromise = null;
+let geometrySource = params.get('geometry') === 'official' ? 'official' : 'site';
+let regionIndex = null;
+let regionIndexPromise = null;
+const regionCellCache = new Map();
+const regionCellLoads = new Map();
+let regionRenderSerial = 0;
 
 function applyMapFullscreen(on) {
   document.body.classList.toggle('map-fullscreen', on);
@@ -142,7 +142,12 @@ function renderLinePanel() {
       ? '同名站有多條線：先在上面揀正確路線，再按「設為起站」。'
       : '按「設為起站」鎖定這條線，再揀落車站。'
     : !origin ? '可先選這個站所屬路線，再沿線揀站；不影響自由揀站。' : '';
-  $('line-panel-hint').textContent = `${pickOriginHint}${routeLabel(activeRoute)} · ${stations.length} 個車站。${origin ? '下面揀落車站，或直接點地圖。' : ''}`;
+  const focusPoint = picked || origin;
+  const sequenceIndex = focusPoint ? stations.findIndex((point) => point.id === focusPoint.id) : -1;
+  const sequenceHint = sequenceIndex >= 0
+    ? `目前選站：${focusPoint.name}，第 ${sequenceIndex + 1}/${stations.length} 站；前站：${sequenceIndex > 0 ? stations[sequenceIndex - 1].name : '起點'}；後站：${sequenceIndex + 1 < stations.length ? stations[sequenceIndex + 1].name : '終點'}。`
+    : '點選此線車站後會顯示站序及前後站。';
+  $('line-panel-hint').textContent = `${pickOriginHint}${routeLabel(activeRoute)} · ${stations.length} 個車站。${sequenceHint}${origin ? '下面揀落車站，或直接點地圖。' : ''}`;
   $('station-search').placeholder = '沿線車站：輸入或選擇';
   renderPickedRouteChooser();
   renderTracks();
@@ -267,42 +272,26 @@ function renderStations() {
 function renderTracks() {
   if (!data || !map || !trackLayer) return;
   trackLayer.clearLayers();
-  if (!$('show-tracks').checked) return;
-  if (geometrySource === 'official') {
-    if (!activeRoute) {
-      $('geometry-note').textContent = '先點一個車站並選擇沿線，便會顯示該路線 N02 官方段；站點及自由揀站功能不受影響。';
-      return;
-    }
-    const feature = officialFeatures.get(activeRoute.id);
-    if (!feature) {
-      if (officialAttempted.has(activeRoute.id)) { $('geometry-note').textContent = '此線路沒有可靠的 N02 幾何配對；保留站點與站序，不以站點直線代替。'; return; }
-      $('geometry-note').textContent = '正在讀取 N02 索引及對應線段…';
-      void ensureOfficialFeature(activeRoute.id).then(() => { officialAttempted.add(activeRoute.id); renderTracks(); }).catch(() => { $('geometry-note').textContent = 'N02 資料未能載入；站點與沿線站序保留，未用站點直線代替。'; });
-      return;
-    }
-    const bounds = map.getBounds().pad(.2);
-    const features = [feature];
-    let visibleParts = 0;
-    for (const feature of features) {
-      for (const component of feature.geometry.coordinates) {
-        const points = component.map(([lng, lat]) => [lat, lng]);
-        const layer = L.polyline(points, { color: '#6d45a6', weight: 4, opacity: .95, interactive: false, smoothFactor: 1 });
-        if (bounds.intersects(layer.getBounds())) {
-          L.polyline(points, { color: '#fff', weight: 8, opacity: .9, interactive: false }).addTo(trackLayer);
-          layer.addTo(trackLayer);
-          visibleParts++;
-        }
-      }
-    }
-    $('geometry-note').textContent = `N02 國土數值情報 2025：${routeLabel(activeRoute)} 官方段集合；未證明逐段一一對應，站序仍依原資料。`;
-    if (!visibleParts) $('geometry-note').textContent += ' 目前視窗沒有線段。';
+  if (!$('show-tracks').checked) {
+    regionRenderSerial++;
+    $('geometry-legend').hidden = true;
+    $('geometry-note').textContent = '鐵路線已隱藏；站點選擇、站序及行程功能不受影響。';
     return;
   }
-  $('geometry-note').textContent = '原地圖線形；資料來源不一，並非全部可視為經核實的實際軌道。';
+  if (geometrySource === 'official') {
+    $('geometry-legend').hidden = false;
+    void renderOfficialRegion();
+    return;
+  }
+  regionRenderSerial++;
+  $('geometry-legend').hidden = true;
+  $('geometry-note').textContent = '原地圖模式：保留原有站點及行程功能；原有示意線不一定是經核實的實際軌道。';
   const bounds = map.getBounds().pad(.2);
   const highlighted = new Set([originRoute?.id, activeRoute?.id, pickedRoute?.id].filter(Boolean));
+  let visibleTrackCount = 0;
   for (const track of tracks) {
     if (!bounds.intersects(track.bounds)) continue;
+    visibleTrackCount++;
     const isHighlighted = highlighted.has(track.id);
     track.casing.setStyle({ weight: isHighlighted ? 9 : 7, opacity: isHighlighted ? .95 : .82 }).addTo(trackLayer);
     track.layer.setStyle({
@@ -311,32 +300,134 @@ function renderTracks() {
       opacity: isHighlighted ? 1 : .9,
     }).addTo(trackLayer);
   }
+  document.body.dataset.siteVisibleTracks = String(visibleTrackCount);
 }
 
-async function ensureOfficialFeature(routeId) {
-  if (officialFeatures.has(routeId)) return officialFeatures.get(routeId);
-  if (!officialLoads.has(routeId)) officialLoads.set(routeId, (async () => {
-    if (!officialManifest) {
-      if (!officialManifestPromise) officialManifestPromise = fetch('../data/official-geometry/manifest.json').then(r => { if (!r.ok) throw new Error('manifest'); return r.json(); }).then(m => {
-        if (m.schemaVersion !== 1 || !m.routes || typeof m.routes !== 'object') throw new Error('schema');
-        officialManifest = m;
-        return m;
-      }).catch(error => { officialManifestPromise = null; throw error; });
-      await officialManifestPromise;
-    }
-    const row = officialManifest.routes[routeId];
-    if (!row || row.geometryStatus !== 'matched' || !row.geometryId || !row.shard) { officialAttempted.add(routeId); return null; }
-    const response = await fetch(`../data/official-geometry/${encodeURIComponent(row.shard)}`);
-    if (!response.ok) throw new Error(`shard HTTP ${response.status}`);
+async function ensureRegionIndex() {
+  if (regionIndex) return regionIndex;
+  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json')
+    .then((response) => { if (!response.ok) throw new Error(`region index HTTP ${response.status}`); return response.json(); })
+    .then((index) => {
+      if (index.schemaVersion !== 1 || !index.grid || !index.cells || !index.routes) throw new Error('invalid region index');
+      regionIndex = index;
+      return index;
+    }).catch((error) => { regionIndexPromise = null; throw error; });
+  return regionIndexPromise;
+}
+
+async function loadRegionCell(index, key) {
+  if (regionCellCache.has(key)) return regionCellCache.get(key);
+  if (!regionCellLoads.has(key)) regionCellLoads.set(key, (async () => {
+    const cell = index.cells[key];
+    if (!cell?.path) throw new Error(`missing regional cell ${key}`);
+    const response = await fetch(`../data/official-geometry-region/${cell.path}`);
+    if (!response.ok) throw new Error(`regional cell HTTP ${response.status}`);
     const collection = await response.json();
-    if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error('invalid shard');
-    const feature = collection.features.find(item => item.id === row.geometryId && item.properties?.routeId === routeId);
-    if (!feature || feature.geometry?.type !== 'MultiLineString' || !feature.geometry.coordinates.length || !feature.geometry.coordinates.every(part => Array.isArray(part) && part.length >= 2 && part.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90))) { officialAttempted.add(routeId); return null; }
-    officialFeatures.set(routeId, feature);
-    officialAttempted.add(routeId);
-    return feature;
-  })().catch(error => { officialLoads.delete(routeId); throw error; }));
-  return officialLoads.get(routeId);
+    if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error(`invalid regional cell ${key}`);
+    for (const feature of collection.features) {
+      const confidence = feature.properties?.confidence;
+      if (!feature.id || feature.properties?.routeId !== feature.id || !['candidate', 'verified'].includes(confidence)
+        || feature.geometry?.type !== 'MultiLineString' || !Array.isArray(feature.geometry.coordinates)
+        || !feature.geometry.coordinates.every((part) => Array.isArray(part) && part.length >= 2 && part.every((point) =>
+          Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1])
+          && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90))) throw new Error(`invalid geometry in ${key}`);
+    }
+    regionCellCache.set(key, collection);
+    return collection;
+  })().catch((error) => { regionCellLoads.delete(key); throw error; }).finally(() => regionCellLoads.delete(key)));
+  return regionCellLoads.get(key);
+}
+
+function regionKeysForBounds(index, bounds) {
+  const lngStep = Number(index.grid.longitudeDegrees);
+  const latStep = Number(index.grid.latitudeDegrees);
+  if (!(lngStep > 0 && latStep > 0)) throw new Error('invalid regional grid');
+  const x0 = Math.floor(bounds.getWest() / lngStep);
+  const x1 = Math.floor(bounds.getEast() / lngStep);
+  const y0 = Math.floor(bounds.getSouth() / latStep);
+  const y1 = Math.floor(bounds.getNorth() / latStep);
+  const keys = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const key = `lon${x}_lat${y}`;
+    if (index.cells[key]) keys.push(key);
+  }
+  return keys;
+}
+
+async function renderOfficialRegion() {
+  const serial = ++regionRenderSerial;
+  $('geometry-legend').hidden = false;
+  $('geometry-note').textContent = '正在載入目前地圖視窗內的 N02 官方線形…';
+  delete document.body.dataset.officialVisibleRoutes;
+  delete document.body.dataset.officialVisibleParts;
+  delete document.body.dataset.officialLoadedCells;
+  try {
+    const index = await ensureRegionIndex();
+    if (serial !== regionRenderSerial || geometrySource !== 'official') return;
+    const bounds = map.getBounds().pad(.12);
+    const keys = regionKeysForBounds(index, bounds);
+    if (keys.length > 24) {
+      $('geometry-note').textContent = '目前顯示範圍太大；請放大到城市或地區，便會載入該區域多條線形，不會一次下載全日本資料。';
+      return;
+    }
+    const collections = await Promise.all(keys.map((key) => loadRegionCell(index, key)));
+    if (serial !== regionRenderSerial || geometrySource !== 'official') return;
+    const visibleBounds = map.getBounds().pad(.2);
+    const byRoute = new Map();
+    for (const collection of collections) for (const feature of collection.features) {
+      let item = byRoute.get(feature.id);
+      if (!item) {
+        item = { properties: feature.properties, parts: [], signatures: new Set() };
+        byRoute.set(feature.id, item);
+      }
+      for (const part of feature.geometry.coordinates) {
+        const signature = part.map(([lng, lat]) => `${Number(lng).toFixed(6)},${Number(lat).toFixed(6)}`).join(';');
+        if (item.signatures.has(signature)) continue;
+        item.signatures.add(signature);
+        item.parts.push(part);
+      }
+    }
+    const visibleRoutes = { verified: new Set(), candidate: new Set() };
+    let visibleParts = 0;
+    for (const [routeId, item] of byRoute) {
+      const confidence = item.properties.confidence;
+      let routeIsVisible = false;
+      for (const component of item.parts) {
+        const points = component.map(([lng, lat]) => [lat, lng]);
+        const layerBounds = L.latLngBounds(points);
+        if (!visibleBounds.intersects(layerBounds)) continue;
+        const highlighted = [originRoute?.id, activeRoute?.id, pickedRoute?.id].includes(routeId);
+        L.polyline(points, {
+          color: confidence === 'verified' ? '#175c9a' : '#a75e2a',
+          weight: highlighted ? 5 : confidence === 'verified' ? 4 : 3,
+          opacity: confidence === 'verified' ? .95 : .82,
+          dashArray: confidence === 'candidate' ? '8 6' : null,
+          lineCap: 'round', lineJoin: 'round', smoothFactor: 1,
+          interactive: false,
+          className: confidence === 'verified' ? 'official-track verified' : 'official-track candidate',
+        }).addTo(trackLayer);
+        visibleParts++;
+        routeIsVisible = true;
+      }
+      if (routeIsVisible && visibleRoutes[confidence]) visibleRoutes[confidence].add(routeId);
+    }
+    for (const key of regionCellCache.keys()) if (!keys.includes(key)) regionCellCache.delete(key);
+    const verifiedCount = visibleRoutes.verified.size;
+    const candidateCount = visibleRoutes.candidate.size;
+    const missingRoute = activeRoute && index.routes[activeRoute.id]?.status !== 'matched';
+    const yamanote = index.routes.x9042;
+    let note = `目前視窗：${verifiedCount} 條可信站序配對、${candidateCount} 組官方路線候選線段集合；共 ${verifiedCount + candidateCount} 條有線形的路線。僅載入本區域。`;
+    if (yamanote?.status !== 'matched') note += ' 山手線 N02 線形缺失；保留 30 站與站序，不畫假線。';
+    if (missingRoute && activeRoute.id === 'x9042') note += ' 目前所選山手線站序仍可查。';
+    if (!visibleParts) note = `目前視窗沒有 N02 線段；${note}`;
+    $('geometry-note').textContent = note;
+    document.body.dataset.officialVisibleRoutes = String(verifiedCount + candidateCount);
+    document.body.dataset.officialVisibleParts = String(visibleParts);
+    document.body.dataset.officialLoadedCells = String(keys.length);
+  } catch (error) {
+    if (serial !== regionRenderSerial) return;
+    $('geometry-note').textContent = `N02 區域資料未能載入（${error.message || '資料錯誤'}）；站點、所屬路線與站序功能保留，不以站點直線代替。`;
+  }
 }
 
 function appendSearchResult(list, point, lineStation = false) {
@@ -488,13 +579,9 @@ $('pick-destination').addEventListener('click', () => {
     }
   }
 });
-$('geometry-source').addEventListener('change', async (event) => {
+$('geometry-source').addEventListener('change', (event) => {
   geometrySource = event.target.value;
-  if (geometrySource === 'official') {
-    $('geometry-note').textContent = '正在載入 N02 官方線形資料…';
-    try { if (activeRoute) await ensureOfficialFeature(activeRoute.id); else { $('geometry-note').textContent = '先點一個車站並選擇沿線；系統只載入該路線的 N02 shard。'; return; } }
-    catch { $('geometry-note').textContent = 'N02 資料未能載入；站點與沿線站序保留，未用站點直線代替。'; }
-  }
+  $('geometry-legend').hidden = geometrySource !== 'official';
   renderTracks();
 });
 
@@ -557,6 +644,7 @@ async function init() {
   if (origin) map.setView([origin.lat, origin.lng], 14);
   else if (picked) map.setView([picked.lat, picked.lng], 14);
   $('station-search').disabled = false;
+  $('geometry-source').value = geometrySource;
   map.on('moveend', () => { renderTracks(); renderStations(); });
   map.on('click', () => { $('search-results').hidden = true; });
   updateSelection();

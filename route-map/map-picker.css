@@ -89,3 +89,19 @@ body.map-fullscreen .selection {
   font-size: 11px;
   line-height: 1.35;
 }
+.geometry-legend {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px;
+  padding-top: 2px;
+  color: #334e59;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.geometry-legend[hidden] { display: none; }
+.geometry-legend > div { display: flex; align-items: center; gap: 7px; min-height: 16px; }
+.geometry-legend strong { font-size: 11px; font-weight: 650; }
+.geometry-legend small { color: #5b6870; font-size: 10px; }
+.legend-sample { display: inline-block; width: 32px; height: 0; flex: none; border-top-width: 4px; border-top-color: #175c9a; border-top-style: solid; }
+.legend-sample.candidate { border-top-color: #a75e2a; border-top-style: dashed; border-top-width: 3px; }
