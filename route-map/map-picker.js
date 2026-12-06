@@ -209,6 +209,11 @@ function routesAt(point) {
   return (data.routesByPoint.get(point.id) || []).filter((route) => route.pointIds.length > 1);
 }
 
+function pointHasVerifiedGeometry(point) {
+  if (!point || !regionIndex) return false;
+  return routesAt(point).some((route) => regionIndex.routes?.[route.id]?.confidence === 'verified');
+}
+
 function renderPickedRouteChooser() {
   const label = $('destination-line-label');
   const chooser = $('destination-line-chooser');
@@ -361,7 +366,8 @@ function renderStations() {
   markerLayer.clearLayers();
   markers.length = 0;
   const bounds = map.getBounds().pad(.05);
-  const visible = data.points.filter((point) => bounds.contains([point.lat, point.lng]));
+  const visible = data.points.filter((point) => bounds.contains([point.lat, point.lng])
+    && (pointHasVerifiedGeometry(point) || point.id === picked?.id || point.id === origin?.id));
   const zoom = map.getZoom();
   const pinned = visible.filter((point) => point.id === picked?.id || point.id === origin?.id);
   const rest = visible.filter((point) => !pinned.includes(point));
@@ -433,6 +439,7 @@ async function ensureRegionIndex() {
     .then((index) => {
       if (index.schemaVersion !== 1 || !index.grid || !index.cells || !index.routes) throw new Error('invalid region index');
       regionIndex = index;
+      if (markerLayer) renderStations();
       return index;
     }).catch((error) => { regionIndexPromise = null; throw error; });
   return regionIndexPromise;
@@ -449,7 +456,7 @@ async function loadRegionCell(index, key) {
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error(`invalid regional cell ${key}`);
     for (const feature of collection.features) {
       const confidence = feature.properties?.confidence;
-      if (!feature.id || feature.properties?.routeId !== feature.id || !['candidate', 'verified'].includes(confidence)
+      if (!feature.id || feature.properties?.routeId !== feature.id || confidence !== 'verified'
         || feature.geometry?.type !== 'MultiLineString' || !Array.isArray(feature.geometry.coordinates)
         || !feature.geometry.coordinates.every((part) => Array.isArray(part) && part.length >= 2 && part.every((point) =>
           Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1])
@@ -536,8 +543,12 @@ async function renderOfficialRegion() {
     for (const key of regionCellCache.keys()) if (!keys.includes(key)) regionCellCache.delete(key);
     const verifiedCount = visibleRoutes.size;
     const selectedRoute = activeRoute ? index.routes[activeRoute.id] : null;
+    const selectedPoint = picked || origin;
     let note = verifiedCount ? `本區已核實線路 ${verifiedCount} 條。` : '本區暫無已核實線路。';
     if (activeRoute && selectedRoute?.confidence !== 'verified') note = `${routeLabel(activeRoute)}：暫無已核實線形。`;
+    else if (selectedPoint && !routesAt(selectedPoint).some((route) => index.routes[route.id]?.confidence === 'verified')) {
+      note = `${selectedPoint.name}：暫無已核實線形。`;
+    }
     else if (!visibleParts) note = '本區暫無已核實線路。';
     $('geometry-note').textContent = note;
     document.body.dataset.officialVisibleRoutes = String(verifiedCount);
