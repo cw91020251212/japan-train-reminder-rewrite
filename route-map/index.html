@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>在地圖揀站 · 終點前提醒</title>
+  <link rel="stylesheet" href="../leaflet/leaflet.css">
+  <link rel="stylesheet" href="./map-picker.css">
+  <script src="../leaflet/leaflet.js" defer></script>
+  <script src="./map-picker.js" type="module"></script>
+</head>
+<body>
+  <header class="tools">
+    <div class="standalone"><a href="../">← 返回提醒器</a><h1>在地圖揀站</h1></div>
+    <form id="search-form" role="search">
+      <label class="sr-only" for="station-search">找車站</label>
+      <input id="station-search" type="search" autocomplete="off" placeholder="站名，例如 新宿" disabled>
+      <button type="submit" aria-label="搜尋車站">找站</button>
+    </form>
+    <section id="line-panel" class="line-panel" aria-label="起點沿線落車站" hidden>
+      <div class="line-panel-head">
+        <strong>沿線落車站</strong>
+        <label class="sr-only" for="line-chooser">選擇路線</label>
+        <select id="line-chooser" aria-label="選擇路線" hidden></select>
+      </div>
+      <p id="line-panel-hint"></p>
+    </section>
+    <section class="geometry-controls" aria-label="地圖線形來源">
+      <label for="geometry-source">線形基準</label>
+      <select id="geometry-source" aria-label="選擇線形基準">
+        <option value="site">原地圖線形</option>
+        <option value="official">N02 官方線形（2025）</option>
+      </select>
+      <p id="geometry-note" role="status" aria-live="polite">原地圖線形；不代表各段均為實測軌道。</p>
+    </section>
+    <div id="search-results" aria-label="站名搜尋結果" hidden></div>
+    <nav id="places" aria-label="移到城市">
+      <button type="button" data-city="東京">東京</button><button type="button" data-city="大阪">大阪</button><button type="button" data-city="京都">京都</button><button type="button" data-city="名古屋">名古屋</button><button type="button" data-city="札幌">札幌</button><button type="button" data-city="博多">福岡</button>
+      <button type="button" id="origin-view" hidden>起站附近</button><button type="button" id="locate">我的位置</button>
+    </nav>
+    <p id="map-status" role="status" aria-live="polite">正在載入車站…</p>
+    <p class="map-legend">N02 為同業者同名路線的官方段集合，未證明逐段一一對應；站序及選站維持原資料。</p>
+  </header>
+  <main id="map" aria-label="可拖動及縮放的日本車站地圖"></main>
+  <footer class="selection">
+    <p id="origin-label" hidden></p>
+    <strong id="selected-name">點圖上的車站</strong>
+    <label id="destination-line-label" class="destination-line" hidden>落車線
+      <select id="destination-line-chooser" aria-label="選擇落車線"></select>
+    </label>
+    <div class="pick-actions"><button type="button" id="pick-origin" disabled>設為起站</button><button type="button" id="pick-destination" class="primary" disabled>選為落車站</button></div>
+    <details class="map-more"><summary>更多</summary><label><input type="checkbox" id="show-tracks" checked> 顯示鐵路線</label><a href="./line-browser.html" target="_blank" rel="noopener">單線站序（進階）</a><a href="../data/README.md" target="_blank" rel="noopener">車站資料來源</a></details>
+  </footer>
+</body>
+</html>
