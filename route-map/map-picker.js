@@ -25,13 +25,35 @@ const regionCellLoads = new Map();
 let regionRenderSerial = 0;
 let baseTiles;
 
+const mapControlIcons = {
+  expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>',
+  collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/></svg>',
+  layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>',
+};
+
+function updateMapViewControls() {
+  const fullscreenButton = $('fullscreen-toggle');
+  if (fullscreenButton) {
+    const on = document.body.classList.contains('map-fullscreen');
+    fullscreenButton.innerHTML = on ? mapControlIcons.collapse : mapControlIcons.expand;
+    fullscreenButton.setAttribute('aria-label', on ? '退出全畫面' : '進入全畫面');
+    fullscreenButton.setAttribute('title', on ? '退出全畫面' : '進入全畫面');
+    fullscreenButton.setAttribute('aria-pressed', String(on));
+  }
+
+  const backgroundButton = $('background-toggle');
+  if (backgroundButton) {
+    const showBackground = geometrySource !== 'official';
+    const label = showBackground ? '切換至無底圖多線地圖' : '切換至街道背景地圖';
+    backgroundButton.setAttribute('aria-label', label);
+    backgroundButton.setAttribute('title', label);
+    backgroundButton.setAttribute('aria-pressed', String(showBackground));
+  }
+}
+
 function applyMapFullscreen(on) {
   document.body.classList.toggle('map-fullscreen', on);
-  const button = $('fullscreen-toggle');
-  if (button) {
-    button.textContent = on ? '退出全畫面' : '全畫面';
-    button.setAttribute('aria-pressed', String(on));
-  }
+  updateMapViewControls();
   requestAnimationFrame(() => map?.invalidateSize());
   setTimeout(() => map?.invalidateSize(), 80);
 }
@@ -42,6 +64,45 @@ function syncGeometryBackground() {
   document.body.classList.toggle('official-geometry-view', !showBackground);
   if (showBackground && !map.hasLayer(baseTiles)) baseTiles.addTo(map);
   else if (!showBackground && map.hasLayer(baseTiles)) map.removeLayer(baseTiles);
+  updateMapViewControls();
+}
+
+function addMapViewControls() {
+  const MapViewControl = L.Control.extend({
+    options: { position: 'topleft' },
+    onAdd() {
+      const container = L.DomUtil.create('div', 'leaflet-bar map-view-controls');
+      const fullscreenButton = L.DomUtil.create('button', 'map-view-button', container);
+      fullscreenButton.type = 'button';
+      fullscreenButton.id = 'fullscreen-toggle';
+      const backgroundButton = L.DomUtil.create('button', 'map-view-button', container);
+      backgroundButton.type = 'button';
+      backgroundButton.id = 'background-toggle';
+      backgroundButton.innerHTML = mapControlIcons.layers;
+
+      L.DomEvent.disableClickPropagation(container);
+      L.DomEvent.disableScrollPropagation(container);
+      L.DomEvent.on(fullscreenButton, 'click', (event) => {
+        L.DomEvent.stop(event);
+        const on = !document.body.classList.contains('map-fullscreen');
+        applyMapFullscreen(on);
+        if (embedded) window.parent.postMessage({ type: 'jtr-map-fullscreen', on }, location.origin);
+      });
+      L.DomEvent.on(backgroundButton, 'click', (event) => {
+        L.DomEvent.stop(event);
+        const source = $('geometry-source');
+        if (!source || !map) return;
+        const center = map.getCenter();
+        const zoom = map.getZoom();
+        source.value = geometrySource === 'official' ? 'site' : 'official';
+        source.dispatchEvent(new Event('change', { bubbles: true }));
+        map.setView(center, zoom, { animate: false });
+      });
+      return container;
+    },
+  });
+  new MapViewControl().addTo(map);
+  updateMapViewControls();
 }
 
 window.addEventListener('message', (event) => {
@@ -58,12 +119,6 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (embedded && event.key === 'Escape') window.parent.postMessage({ type: 'jtr-map-close' }, location.origin);
-});
-
-$('fullscreen-toggle').addEventListener('click', () => {
-  const on = !document.body.classList.contains('map-fullscreen');
-  applyMapFullscreen(on);
-  if (embedded) window.parent.postMessage({ type: 'jtr-map-fullscreen', on }, location.origin);
 });
 
 function pointWithIds(name, rawIds) {
@@ -632,6 +687,7 @@ async function init() {
   cityAnchors = ['東京','横浜','大阪','京都','名古屋','札幌','博多','広島','福山','徳島','高松','仙台','金沢','長野','新潟','岡山','松山','鹿児島中央','那覇'].map((name) => findMapPoint(data.points, name)).filter(Boolean);
   const defaultPoint = findMapPoint(data.points, '東京') || data.points[0];
   map = L.map('map', { preferCanvas: true, minZoom: 4, maxZoom: 18 }).setView([defaultPoint.lat, defaultPoint.lng], 13);
+  addMapViewControls();
   trackLayer = L.layerGroup().addTo(map);
   markerLayer = L.layerGroup().addTo(map);
   for (const track of data.tracks) {
