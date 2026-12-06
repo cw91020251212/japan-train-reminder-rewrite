@@ -74,6 +74,7 @@ function buildMapShareUrl() {
   const center = map.getCenter();
   url.searchParams.set('center', `${center.lat.toFixed(6)},${center.lng.toFixed(6)}`);
   url.searchParams.set('zoom', String(map.getZoom()));
+  url.searchParams.set('sharePreview', 'rail-icon-20261206-v5');
   return url.href;
 }
 
