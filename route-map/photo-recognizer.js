@@ -90,11 +90,11 @@
   function renderCandidates(matches, confidence) {
     ui.results.replaceChildren();
     if (!matches.length) {
-      setStatus(`辨識信心約 ${confidence}%。未找到可確認的路線或站名；請改用上方文字搜尋／公司與路線篩選。`);
+      setStatus('未找到路線，請改用上方站名搜尋。');
       return;
     }
     if (confidence < 45) {
-      setStatus(`辨識信心約 ${confidence}%，過低而不提供可選路線候選。請重新拍攝，或改用上方文字搜尋／公司與路線篩選。`);
+      setStatus('照片較模糊，請重新拍攝或搜尋站名。');
       return;
     }
     const visible = matches.slice(0, 60);
@@ -109,17 +109,17 @@
       const cues = [];
       if (match.lineMatched) cues.push('照片文字與路線名相符');
       if (match.companyMatched) cues.push('照片文字與公司名相符');
-      if (match.stationHits.length) cues.push(`站名候選：${match.stationHits.map((station) => station.name).join('、')}`);
+      if (match.stationHits.length) cues.push(`辨識站名：${match.stationHits.map((station) => station.name).join('、')}`);
       details.textContent = cues.join('；');
       button.append(title, details);
       button.addEventListener('click', () => {
         onSelectRoute(match.route);
-        setStatus(`已載入候選「${asText(match.route.line)} · ${asText(match.route.company)}」。請親自核對照片、再手動選起站與目的站；票券可達性仍未核實。`);
+        setStatus(`已載入「${asText(match.route.line)} · ${asText(match.route.company)}」，請選擇起訖站。`);
       });
       ui.results.append(button);
     });
-    const limitNote = matches.length > visible.length ? `只顯示排序較前的 ${visible.length} 個候選，請以公司、路線及站名手動核實。` : '';
-    setStatus(`辨識信心約 ${confidence}%；找到 ${matches.length} 條路線候選。點選候選只會開啟路線圖，不會自動選站。${limitNote}`);
+    const limitNote = matches.length > visible.length ? `（顯示前 ${visible.length} 條）` : '';
+    setStatus(`找到 ${matches.length} 條路線，選一條查看站序${limitNote}。`);
   }
 
   async function recognize(file) {

@@ -303,7 +303,7 @@
     const valid = sameRoute && validOrigin && validDestination && origin.lineIndex !== destination.lineIndex;
     ui.apply.disabled = !valid;
     ui.swap.disabled = !(validOrigin && validDestination);
-    ui.applyStatus.textContent = valid ? '目的站會以此路線與站序身份儲存；票券可達性尚未核實。' : '請選擇同一路線上不同的起站與目的站。';
+    ui.applyStatus.textContent = valid ? '目的站會連同路線與站序身份儲存。' : '請選擇同一路線上不同的起站與目的站。';
   }
 
   function applyDestination() {
@@ -356,8 +356,7 @@
       refreshCompanies();
       renderSearchResults();
       const applyCount = stationRows.filter((station) => station.rideable === true).length;
-      const missingIdentityCount = routes.reduce((count, route) => count + routeStations(route).filter((stop) => stop.identityStatus === 'missing').length, 0);
-      ui.status.textContent = `已載入 ${routes.length.toLocaleString('zh-Hant')} 條路線與 ${stationRows.length.toLocaleString('zh-Hant')} 筆站點身份；其中 ${applyCount.toLocaleString('zh-Hant')} 筆標記可套用至提醒器，${missingIdentityCount.toLocaleString('zh-Hant')} 個路線站序點缺少身份映射。rideable 標記只描述提醒器定位，不代表票券可達性。`;
+      ui.status.textContent = `已載入 ${routes.length.toLocaleString('zh-Hant')} 條路線、${stationRows.length.toLocaleString('zh-Hant')} 個車站；${applyCount.toLocaleString('zh-Hant')} 個車站可套用至提醒器。`;
       window.RailMapPhoto?.init({
         routes,
         onSelectRoute: (route) => {

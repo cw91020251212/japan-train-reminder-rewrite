@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="../leaflet/leaflet.css">
   <link rel="stylesheet" href="./map-picker.css?v=ui-20261207-color-1">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=ui-20261206-1" type="module"></script>
+  <script src="./map-picker.js?v=ui-20261207-verified-lines-1" type="module"></script>
 </head>
 <body>
   <header class="tools">
@@ -49,15 +49,13 @@
     </section>
     <section class="geometry-controls" aria-label="地圖顯示模式">
       <label for="geometry-source">地圖模式</label>
-      <select id="geometry-source" aria-label="選擇線形基準">
-        <option value="site">原地圖（原有示意線）</option>
-        <option value="official">真實全線圖（N02 官方幾何）</option>
+      <select id="geometry-source" aria-label="選擇地圖模式">
+        <option value="site">街道底圖</option>
+        <option value="official">純線路圖</option>
       </select>
-      <p id="geometry-note" role="status" aria-live="polite">原地圖模式：保留原有站點及行程功能。</p>
-      <div id="geometry-legend" class="geometry-legend" hidden aria-label="線形可信度圖例">
-        <div><span class="legend-sample verified" aria-hidden="true"></span><strong>實線：可信站序配對（44 條）</strong></div>
-        <div><span class="legend-sample candidate" aria-hidden="true"></span><strong>虛線：官方路線候選線段集合（767 組）</strong></div>
-        <small>候選集合未驗證為列車唯一運行路徑；線色按可信度區分。</small>
+      <p id="geometry-note" role="status" aria-live="polite">已核實線路會按地圖範圍顯示。</p>
+      <div id="geometry-legend" class="geometry-legend" hidden aria-label="線路圖例">
+        <div><span class="legend-sample verified" aria-hidden="true"></span><strong>已核實線路</strong></div>
       </div>
     </section>
     <div id="search-results" aria-label="站名搜尋結果" hidden></div>
@@ -66,7 +64,6 @@
       <button type="button" id="origin-view" hidden>起站附近</button><button type="button" id="locate">我的位置</button>
     </nav>
     <p id="map-status" role="status" aria-live="polite">正在載入車站…</p>
-    <p class="map-legend">全線模式按目前地圖視窗載入多條 N02 線形；候選線段不代表唯一運行路徑，站點與站序選擇維持原功能。</p>
   </header>
   <main id="map" aria-label="可拖動及縮放的日本車站地圖"></main>
   <footer class="selection">

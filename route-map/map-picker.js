@@ -9,7 +9,7 @@ const status = (text) => { $('map-status').textContent = text; };
 let map, data, picked = null, origin = null;
 const fixedOriginName = params.get('fixedOrigin') || null;
 let needsOriginConfirmation = false, originConfirmed = false;
-const markers = [], tracks = [];
+const markers = [];
 let trackLayer, markerLayer;
 let locating = false;
 let cityAnchors = [];
@@ -45,7 +45,7 @@ function updateMapViewControls() {
   const backgroundButton = $('background-toggle');
   if (backgroundButton) {
     const showBackground = geometrySource !== 'official';
-    const label = showBackground ? '切換至無底圖多線地圖' : '切換至街道背景地圖';
+    const label = showBackground ? '切換至純線路圖' : '切換至街道底圖';
     backgroundButton.setAttribute('aria-label', label);
     backgroundButton.setAttribute('title', label);
     backgroundButton.setAttribute('aria-pressed', String(showBackground));
@@ -419,32 +419,11 @@ function renderTracks() {
   if (!$('show-tracks').checked) {
     regionRenderSerial++;
     $('geometry-legend').hidden = true;
-    $('geometry-note').textContent = '鐵路線已隱藏；站點選擇、站序及行程功能不受影響。';
+    $('geometry-note').textContent = '線路已隱藏。';
     return;
   }
-  if (geometrySource === 'official') {
-    $('geometry-legend').hidden = false;
-    void renderOfficialRegion();
-    return;
-  }
-  regionRenderSerial++;
-  $('geometry-legend').hidden = true;
-  $('geometry-note').textContent = '原地圖模式：保留原有站點及行程功能；原有示意線不一定是經核實的實際軌道。';
-  const bounds = map.getBounds().pad(.2);
-  const highlighted = new Set([originRoute?.id, activeRoute?.id, pickedRoute?.id].filter(Boolean));
-  let visibleTrackCount = 0;
-  for (const track of tracks) {
-    if (!bounds.intersects(track.bounds)) continue;
-    visibleTrackCount++;
-    const isHighlighted = highlighted.has(track.id);
-    track.casing.setStyle({ weight: isHighlighted ? 9 : 7, opacity: isHighlighted ? .95 : .82 }).addTo(trackLayer);
-    track.layer.setStyle({
-      color: isHighlighted ? '#c2410c' : '#0f766e',
-      weight: isHighlighted ? 5 : 4,
-      opacity: isHighlighted ? 1 : .9,
-    }).addTo(trackLayer);
-  }
-  document.body.dataset.siteVisibleTracks = String(visibleTrackCount);
+  $('geometry-legend').hidden = false;
+  void renderOfficialRegion();
 }
 
 async function ensureRegionIndex() {
@@ -501,24 +480,25 @@ function regionKeysForBounds(index, bounds) {
 async function renderOfficialRegion() {
   const serial = ++regionRenderSerial;
   $('geometry-legend').hidden = false;
-  $('geometry-note').textContent = '正在載入目前地圖視窗內的 N02 官方線形…';
+  $('geometry-note').textContent = '正在載入已核實線路…';
   delete document.body.dataset.officialVisibleRoutes;
   delete document.body.dataset.officialVisibleParts;
   delete document.body.dataset.officialLoadedCells;
   try {
     const index = await ensureRegionIndex();
-    if (serial !== regionRenderSerial || geometrySource !== 'official') return;
+    if (serial !== regionRenderSerial) return;
     const bounds = map.getBounds().pad(.12);
     const keys = regionKeysForBounds(index, bounds);
     if (keys.length > 24) {
-      $('geometry-note').textContent = '目前顯示範圍太大；請放大到城市或地區，便會載入該區域多條線形，不會一次下載全日本資料。';
+      $('geometry-note').textContent = '請放大地圖載入線路。';
       return;
     }
     const collections = await Promise.all(keys.map((key) => loadRegionCell(index, key)));
-    if (serial !== regionRenderSerial || geometrySource !== 'official') return;
+    if (serial !== regionRenderSerial) return;
     const visibleBounds = map.getBounds().pad(.2);
     const byRoute = new Map();
     for (const collection of collections) for (const feature of collection.features) {
+      if (feature.properties?.confidence !== 'verified') continue;
       let item = byRoute.get(feature.id);
       if (!item) {
         item = { properties: feature.properties, parts: [], signatures: new Set() };
@@ -531,10 +511,9 @@ async function renderOfficialRegion() {
         item.parts.push(part);
       }
     }
-    const visibleRoutes = { verified: new Set(), candidate: new Set() };
+    const visibleRoutes = new Set();
     let visibleParts = 0;
     for (const [routeId, item] of byRoute) {
-      const confidence = item.properties.confidence;
       let routeIsVisible = false;
       for (const component of item.parts) {
         const points = component.map(([lng, lat]) => [lat, lng]);
@@ -542,35 +521,31 @@ async function renderOfficialRegion() {
         if (!visibleBounds.intersects(layerBounds)) continue;
         const highlighted = [originRoute?.id, activeRoute?.id, pickedRoute?.id].includes(routeId);
         L.polyline(points, {
-          color: confidence === 'verified' ? '#175c9a' : '#a75e2a',
-          weight: highlighted ? 5 : confidence === 'verified' ? 4 : 3,
-          opacity: confidence === 'verified' ? .95 : .82,
-          dashArray: confidence === 'candidate' ? '8 6' : null,
+          color: '#175c9a',
+          weight: highlighted ? 5 : 4,
+          opacity: .95,
           lineCap: 'round', lineJoin: 'round', smoothFactor: 1,
           interactive: false,
-          className: confidence === 'verified' ? 'official-track verified' : 'official-track candidate',
+          className: 'official-track verified',
         }).addTo(trackLayer);
         visibleParts++;
         routeIsVisible = true;
       }
-      if (routeIsVisible && visibleRoutes[confidence]) visibleRoutes[confidence].add(routeId);
+      if (routeIsVisible) visibleRoutes.add(routeId);
     }
     for (const key of regionCellCache.keys()) if (!keys.includes(key)) regionCellCache.delete(key);
-    const verifiedCount = visibleRoutes.verified.size;
-    const candidateCount = visibleRoutes.candidate.size;
-    const missingRoute = activeRoute && index.routes[activeRoute.id]?.status !== 'matched';
-    const yamanote = index.routes.x9042;
-    let note = `目前視窗：${verifiedCount} 條可信站序配對、${candidateCount} 組官方路線候選線段集合；共 ${verifiedCount + candidateCount} 條有線形的路線。僅載入本區域。`;
-    if (yamanote?.status !== 'matched') note += ' 山手線 N02 線形缺失；保留 30 站與站序，不畫假線。';
-    if (missingRoute && activeRoute.id === 'x9042') note += ' 目前所選山手線站序仍可查。';
-    if (!visibleParts) note = `目前視窗沒有 N02 線段；${note}`;
+    const verifiedCount = visibleRoutes.size;
+    const selectedRoute = activeRoute ? index.routes[activeRoute.id] : null;
+    let note = verifiedCount ? `本區已核實線路 ${verifiedCount} 條。` : '本區暫無已核實線路。';
+    if (activeRoute && selectedRoute?.confidence !== 'verified') note = `${routeLabel(activeRoute)}：暫無已核實線形。`;
+    else if (!visibleParts) note = '本區暫無已核實線路。';
     $('geometry-note').textContent = note;
-    document.body.dataset.officialVisibleRoutes = String(verifiedCount + candidateCount);
+    document.body.dataset.officialVisibleRoutes = String(verifiedCount);
     document.body.dataset.officialVisibleParts = String(visibleParts);
     document.body.dataset.officialLoadedCells = String(keys.length);
   } catch (error) {
     if (serial !== regionRenderSerial) return;
-    $('geometry-note').textContent = `N02 區域資料未能載入（${error.message || '資料錯誤'}）；站點、所屬路線與站序功能保留，不以站點直線代替。`;
+    $('geometry-note').textContent = '線路資料暫時未能載入。';
   }
 }
 
@@ -726,7 +701,6 @@ $('pick-destination').addEventListener('click', () => {
 $('geometry-source').addEventListener('change', (event) => {
   geometrySource = event.target.value;
   syncGeometryBackground();
-  $('geometry-legend').hidden = geometrySource !== 'official';
   renderTracks();
 });
 
@@ -740,7 +714,7 @@ $('locate').addEventListener('click', () => {
     locating = false;
     $('locate').disabled = false;
     map.setView([position.coords.latitude, position.coords.longitude], 14);
-    status('已移到你附近；點車站選擇。此處不會開始到站提醒。');
+    status('已移到你附近。');
   }, () => {
     locating = false;
     $('locate').disabled = false;
@@ -761,14 +735,6 @@ async function init() {
   addMapViewControls();
   trackLayer = L.layerGroup().addTo(map);
   markerLayer = L.layerGroup().addTo(map);
-  for (const track of data.tracks) {
-    tracks.push({
-      id: track.id,
-      bounds: L.latLngBounds(track.latlngs),
-      casing: L.polyline(track.latlngs, { color: '#fff', weight: 7, opacity: .82, interactive: false, smoothFactor: 1.2 }),
-      layer: L.polyline(track.latlngs, { color: '#0f766e', weight: 4, opacity: .9, interactive: false, smoothFactor: 1.2 }),
-    });
-  }
   baseTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
     maxZoom: 19, updateWhenIdle: true, keepBuffer: 1,
