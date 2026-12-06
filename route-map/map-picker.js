@@ -297,7 +297,7 @@ function renderLinePanel() {
 }
 
 function updateSelection() {
-  $('selected-name').textContent = picked ? picked.name : '點圖上的車站';
+  $('selected-name').textContent = picked ? picked.name : '';
   $('origin-label').hidden = !origin && !fixedOriginName;
   $('origin-label').textContent = fixedOriginName ? `${needsOriginConfirmation && !originConfirmed ? '待確認車票起站地點' : '車票起站'}：${fixedOriginName}` : origin ? `起站：${origin.name}` : '';
   $('pick-origin').hidden = !!fixedOriginName && (!needsOriginConfirmation || originConfirmed);

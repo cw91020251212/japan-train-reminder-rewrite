@@ -27,9 +27,9 @@
   <meta name="twitter:description" content="查看日本车站与真实铁路线路，分享当前地图视角。">
   <meta name="twitter:image" content="https://cw91020251212.github.io/japan-train-reminder-rewrite/route-map/social-preview.png">
   <link rel="stylesheet" href="../leaflet/leaflet.css">
-  <link rel="stylesheet" href="./map-picker.css?v=share-20261206">
+  <link rel="stylesheet" href="./map-picker.css?v=ui-20261206-1">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=share-20261206" type="module"></script>
+  <script src="./map-picker.js?v=ui-20261206-1" type="module"></script>
 </head>
 <body>
   <header class="tools">
@@ -71,7 +71,7 @@
   <main id="map" aria-label="可拖動及縮放的日本車站地圖"></main>
   <footer class="selection">
     <p id="origin-label" hidden></p>
-    <strong id="selected-name">點圖上的車站</strong>
+    <strong id="selected-name" aria-live="polite"></strong>
     <label id="destination-line-label" class="destination-line" hidden>落車線
       <select id="destination-line-chooser" aria-label="選擇落車線"></select>
     </label>

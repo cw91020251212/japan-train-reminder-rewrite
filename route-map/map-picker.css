@@ -106,19 +106,20 @@ body.map-fullscreen .selection {
 .legend-sample { display: inline-block; width: 32px; height: 0; flex: none; border-top-width: 4px; border-top-color: #175c9a; border-top-style: solid; }
 .legend-sample.candidate { border-top-color: #a75e2a; border-top-style: dashed; border-top-width: 3px; }
 
+.selection #selected-name:empty { display: none; }
 .leaflet-bar.map-view-controls {
-  border: 1px solid #a8bbb5;
-  border-radius: 10px;
+  border: 2px solid rgba(0,0,0,0.2);
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 1px 5px #0003;
+  box-shadow: none;
 }
 .map-view-controls .map-view-button {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
-  padding: 8px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 5px;
   border: 0;
   border-radius: 0;
   background: #fff;
@@ -127,7 +128,7 @@ body.map-fullscreen .selection {
 .map-view-controls .map-view-button + .map-view-button { border-top: 1px solid #d5e0dc; }
 .map-view-controls .map-view-button:hover,
 .map-view-controls .map-view-button[aria-pressed="true"] { background: #eaf4ef; color: #08715e; }
-.map-view-controls svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.map-view-controls svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Keep the official geometry view as a clean, unlabelled canvas. */
 body.official-geometry-view #map { background: #fff; }
