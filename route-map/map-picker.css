@@ -105,3 +105,25 @@ body.map-fullscreen .selection {
 .geometry-legend small { color: #5b6870; font-size: 10px; }
 .legend-sample { display: inline-block; width: 32px; height: 0; flex: none; border-top-width: 4px; border-top-color: #175c9a; border-top-style: solid; }
 .legend-sample.candidate { border-top-color: #a75e2a; border-top-style: dashed; border-top-width: 3px; }
+
+/* Keep the official geometry view as a clean, unlabelled canvas. */
+body.official-geometry-view #map { background: #fff; }
+
+.map-bottom-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 7px;
+}
+#fullscreen-toggle {
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.map-bottom-tools .map-more { margin-top: 0; }

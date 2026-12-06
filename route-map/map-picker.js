@@ -23,11 +23,25 @@ let regionIndexPromise = null;
 const regionCellCache = new Map();
 const regionCellLoads = new Map();
 let regionRenderSerial = 0;
+let baseTiles;
 
 function applyMapFullscreen(on) {
   document.body.classList.toggle('map-fullscreen', on);
+  const button = $('fullscreen-toggle');
+  if (button) {
+    button.textContent = on ? '退出全畫面' : '全畫面';
+    button.setAttribute('aria-pressed', String(on));
+  }
   requestAnimationFrame(() => map?.invalidateSize());
   setTimeout(() => map?.invalidateSize(), 80);
+}
+
+function syncGeometryBackground() {
+  if (!map || !baseTiles) return;
+  const showBackground = geometrySource !== 'official';
+  document.body.classList.toggle('official-geometry-view', !showBackground);
+  if (showBackground && !map.hasLayer(baseTiles)) baseTiles.addTo(map);
+  else if (!showBackground && map.hasLayer(baseTiles)) map.removeLayer(baseTiles);
 }
 
 window.addEventListener('message', (event) => {
@@ -37,15 +51,19 @@ window.addEventListener('message', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (embedded && event.key === 'Escape') {
+  if (event.key === 'Escape' && document.body.classList.contains('map-fullscreen')) {
     event.preventDefault();
-    if (document.body.classList.contains('map-fullscreen')) {
-      applyMapFullscreen(false);
-      window.parent.postMessage({ type: 'jtr-map-fullscreen', on: false }, location.origin);
-      return;
-    }
-    window.parent.postMessage({ type: 'jtr-map-close' }, location.origin);
+    applyMapFullscreen(false);
+    if (embedded) window.parent.postMessage({ type: 'jtr-map-fullscreen', on: false }, location.origin);
+    return;
   }
+  if (embedded && event.key === 'Escape') window.parent.postMessage({ type: 'jtr-map-close' }, location.origin);
+});
+
+$('fullscreen-toggle').addEventListener('click', () => {
+  const on = !document.body.classList.contains('map-fullscreen');
+  applyMapFullscreen(on);
+  if (embedded) window.parent.postMessage({ type: 'jtr-map-fullscreen', on }, location.origin);
 });
 
 function pointWithIds(name, rawIds) {
@@ -581,6 +599,7 @@ $('pick-destination').addEventListener('click', () => {
 });
 $('geometry-source').addEventListener('change', (event) => {
   geometrySource = event.target.value;
+  syncGeometryBackground();
   $('geometry-legend').hidden = geometrySource !== 'official';
   renderTracks();
 });
@@ -623,12 +642,13 @@ async function init() {
       layer: L.polyline(track.latlngs, { color: '#0f766e', weight: 4, opacity: .9, interactive: false, smoothFactor: 1.2 }),
     });
   }
-  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  baseTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
     maxZoom: 19, updateWhenIdle: true, keepBuffer: 1,
-  }).addTo(map);
+  });
+  if (geometrySource !== 'official') baseTiles.addTo(map);
   let tileWarningShown = false;
-  tiles.on('tileerror', () => {
+  baseTiles.on('tileerror', () => {
     if (!tileWarningShown) { tileWarningShown = true; status('底圖暫時未載入，車站及鐵路線仍可點選。'); }
   });
   origin = pointWithIds(fixedOriginName || params.get('origin'), params.get('originIds'));
@@ -645,6 +665,7 @@ async function init() {
   else if (picked) map.setView([picked.lat, picked.lng], 14);
   $('station-search').disabled = false;
   $('geometry-source').value = geometrySource;
+  syncGeometryBackground();
   map.on('moveend', () => { renderTracks(); renderStations(); });
   map.on('click', () => { $('search-results').hidden = true; });
   updateSelection();
