@@ -499,6 +499,17 @@ function stableCompanyColor(index, company) {
   return FALLBACK_COMPANY_COLORS[(hash >>> 0) % FALLBACK_COMPANY_COLORS.length];
 }
 
+function needsDarkOutline(color) {
+  const hex = /^#([\da-f]{6})$/i.exec(color)?.[1];
+  if (!hex) return false;
+  const channels = [0, 2, 4].map((offset) => {
+    const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+  });
+  const luminance = .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+  return (1.05 / (luminance + .05)) < 3;
+}
+
 function stripeForCompanyLine(index, routeId, properties) {
   const company = String(properties?.company ?? '').trim();
   const line = String(properties?.line ?? index.routes[routeId]?.line ?? '').trim();
@@ -607,8 +618,8 @@ async function renderOfficialRegion() {
           ...sharedStyle, color: '#fff', weight: lineWeight + 4.4,
           className: 'verified-track-halo',
         }).addTo(trackLayer);
-        L.polyline(paths, {
-          ...sharedStyle, color: '#172c26', weight: lineWeight + 2,
+        if (needsDarkOutline(companyColor)) L.polyline(paths, {
+          ...sharedStyle, color: '#172c26', weight: lineWeight + 1,
           className: 'verified-track-outline',
         }).addTo(trackLayer);
         L.polyline(paths, {
