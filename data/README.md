@@ -4,11 +4,11 @@ This JSON is recovered from the public bundle currently served by the Japan Trai
 
 `lines.json` provides path IDs, operator/company, line and ordered station entries. `stations.json` provides named station candidates with path IDs, operator/company, line, line index and rideability classification. A station name alone is not an identity; for map selection keep the route path ID plus station order and operator/line context. A route diagram does not verify ticket validity or fare-zone reachability. Preserve the source attribution when redistributing the data.
 
-## Yamanote map identity supplement
+## Yamanote map identities and verified fragments
 
-The local rewrite adds map identities for the 13 previously unrepresented Yamanote entries (`x9042`, indexes 0–5 and 23–29) in both `data/n02-catalog.json` and `public/data/stations.json`. Each row is derived one-to-one from the existing `lines.json` station at the exact `pathId=x9042` and `lineIndex`; its name and coordinates are not inferred from a same-name station or nearest point. The new local IDs use the `x9042:map-index:NN` namespace. They remain grade B / `dense` with `rideable: false`, so they are selectable on the map but are not treated as automatically reliable GPS reminder points.
+Thirteen exact station identities are now linked to the corresponding `p1529` and `p1531` route entries. To retain all 30 selectable stops on `x9042`, the corresponding map-only aliases use the `x9042:map-index:NN` namespace and preserve each original `lines.json` station name and coordinates; no position is inferred from a similarly named station or a nearest point.
 
-No track vertices or station-to-station lines were added. The official-geometry manifest still marks `x9042` as `missing`; the map renderer continues to omit this line from track drawing and display the missing-geometry notice while preserving the 30-stop order.
+Only the local original track fragments for `p1529` and `p1531` are marked `verified`, after same-operator / same-line, station-order topology matching and source-trace checks against MLIT N02-2025 `RailroadSection` features. Original component gaps remain separate; these fragments are not a verified full loop. The complete 30-stop route `x9042` remains `missing` and is omitted from track rendering because its full station order cannot be reliably matched to the official source. Its stops remain selectable, and no station-to-station straight lines are added.
 
 ## Lightweight line-order diagrams
 

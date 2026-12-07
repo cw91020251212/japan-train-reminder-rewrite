@@ -1,4 +1,5 @@
 import { buildMapData, searchMapPoints, findMapPoint, distanceMeters, routeStations } from './map-data.js';
+import { assignCompanyColors, visibleMissingRoutes } from './map-presentation.mjs?v=japan-fixes-20261207-4';
 
 const params = new URLSearchParams(location.search);
 const selectionPurpose = params.get('select') === 'origin' ? 'origin' : 'destination';
@@ -53,8 +54,8 @@ function updateMapViewControls() {
 
   const shareButton = $('share-map');
   if (shareButton) {
-    shareButton.setAttribute('aria-label', '分享日本铁路地图');
-    shareButton.setAttribute('title', '分享日本铁路地图');
+    shareButton.setAttribute('aria-label', '分享日本鐵路地圖');
+    shareButton.setAttribute('title', '分享日本鐵路地圖');
   }
 }
 
@@ -97,7 +98,7 @@ async function copyMapShareUrl(url) {
 
 async function shareMap() {
   const url = buildMapShareUrl();
-  const title = '日本铁路地图 | Japan Rail Map';
+  const title = '日本鐵路地圖 | Japan Rail Map';
   if (navigator.share) {
     try {
       await navigator.share({ title, text: title, url });
@@ -108,9 +109,9 @@ async function shareMap() {
   }
   try {
     await copyMapShareUrl(url);
-    status('地图链接已复制，可粘贴到 WhatsApp。');
+    status('地圖連結已複製，可貼到 WhatsApp。');
   } catch {
-    window.prompt('复制地图分享链接', url);
+    window.prompt('複製地圖分享連結', url);
   }
 }
 
@@ -434,7 +435,7 @@ function renderTracks() {
 
 async function ensureRegionIndex() {
   if (regionIndex) return regionIndex;
-  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json')
+  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=japan-fixes-20261207-4')
     .then((response) => { if (!response.ok) throw new Error(`region index HTTP ${response.status}`); return response.json(); })
     .then((index) => {
       if (index.schemaVersion !== 1 || !index.grid || !index.cells || !index.routes) throw new Error('invalid region index');
@@ -450,7 +451,7 @@ async function loadRegionCell(index, key) {
   if (!regionCellLoads.has(key)) regionCellLoads.set(key, (async () => {
     const cell = index.cells[key];
     if (!cell?.path) throw new Error(`missing regional cell ${key}`);
-    const response = await fetch(`../data/official-geometry-region/${cell.path}`);
+    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=japan-fixes-20261207-4`);
     if (!response.ok) throw new Error(`regional cell HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error(`invalid regional cell ${key}`);
@@ -468,18 +469,6 @@ async function loadRegionCell(index, key) {
   return regionCellLoads.get(key);
 }
 
-const VERIFIED_COMPANY_COLORS = Object.freeze({
-  'ゆりかもめ': '#2E9E4B', '京成電鉄': '#2878D5', '京浜急行電鉄': '#D63284',
-  '東京モノレール': '#008F9B', '東京地下鉄': '#F07816', '東京臨海高速鉄道': '#00A0C6',
-  '東京都': '#D43D3D', '東日本旅客鉄道': '#7650B8', '東海旅客鉄道': '#F0CB12',
-  '首都圏新都市鉄道': '#1B8F5A', '東急電鉄': '#E34F76', '東武鉄道': '#4B55C6',
-  '西武鉄道': '#B75A2A',
-});
-const FALLBACK_COMPANY_COLORS = [
-  '#2876C8', '#D74749', '#238B50', '#7650B5', '#E27424', '#078E9C', '#B28B08', '#D13F8B',
-  '#3B879A', '#A34EAF', '#D95175', '#5C8A35', '#C35A2C', '#3971C7', '#1A9277', '#9A6840',
-  '#815DAA', '#B13B69',
-];
 const COMPANY_LINE_INDEX_CACHE = new Map();
 // Round caps add roughly one stroke-width to each tiny dash, yielding a visible 3–5px accent.
 // The gap minus the caps leaves roughly 76–110px of uninterrupted company color.
@@ -493,14 +482,6 @@ const COMPANY_ROUTE_STRIPES = [
   { color: '#2878D5', dashArray: '0.5 100' },
 ];
 
-function stableCompanyColor(index, company) {
-  const name = String(company ?? '').trim() || '未分類路線';
-  if (Object.hasOwn(VERIFIED_COMPANY_COLORS, name)) return VERIFIED_COMPANY_COLORS[name];
-  let hash = 2166136261;
-  for (const char of name) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
-  return FALLBACK_COMPANY_COLORS[(hash >>> 0) % FALLBACK_COMPANY_COLORS.length];
-}
-
 function needsDarkOutline(color) {
   const hex = /^#([\da-f]{6})$/i.exec(color)?.[1];
   if (!hex) return false;
@@ -512,7 +493,7 @@ function needsDarkOutline(color) {
   return (1.05 / (luminance + .05)) < 3;
 }
 
-function stripeForCompanyLine(index, routeId, properties) {
+function stripeForCompanyLine(index, routeId, properties, companyColor) {
   const company = String(properties?.company ?? '').trim();
   const line = String(properties?.line ?? index.routes[routeId]?.line ?? '').trim();
   if (!company || !line) return null;
@@ -530,7 +511,7 @@ function stripeForCompanyLine(index, routeId, properties) {
   const position = linePositions.get(line);
   if (position === undefined || position === 0 || position % 4 !== 1) return null;
   let stripeIndex = Math.floor((position - 1) / 4) % COMPANY_ROUTE_STRIPES.length;
-  if (COMPANY_ROUTE_STRIPES[stripeIndex].color.toLowerCase() === stableCompanyColor(index, company).toLowerCase()) {
+  if (COMPANY_ROUTE_STRIPES[stripeIndex].color.toLowerCase() === String(companyColor).toLowerCase()) {
     stripeIndex = (stripeIndex + 1) % COMPANY_ROUTE_STRIPES.length;
   }
   return COMPANY_ROUTE_STRIPES[stripeIndex];
@@ -547,13 +528,12 @@ function stripeOffsetForPath(routeId, path, dashArray) {
   return String((hash >>> 0) % period);
 }
 
-function renderCompanyColorLegend(index, routeIds) {
+function renderCompanyColorLegend(companyColors) {
   const container = $('company-color-legend');
   const summary = $('company-color-summary');
   const details = $('company-color-details');
   if (!container || !summary || !details) return;
-  const companies = [...new Set([...routeIds].map((id) => String(index.routes[id]?.company ?? '').trim()).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, 'ja'));
+  const companies = [...companyColors.keys()].sort((a, b) => a.localeCompare(b, 'ja'));
   container.replaceChildren();
   container.setAttribute('role', 'list');
   for (const company of companies) {
@@ -562,7 +542,7 @@ function renderCompanyColorLegend(index, routeIds) {
     row.setAttribute('role', 'listitem');
     const swatch = document.createElement('span');
     swatch.className = 'company-color-swatch';
-    const color = stableCompanyColor(index, company);
+    const color = companyColors.get(company);
     swatch.style.backgroundColor = color;
     if (needsDarkOutline(color)) swatch.style.outline = '1px solid #172c26';
     const label = document.createElement('span');
@@ -571,7 +551,7 @@ function renderCompanyColorLegend(index, routeIds) {
     container.append(row);
   }
   details.hidden = companies.length === 0;
-  summary.textContent = companies.length ? `本區 ${companies.length} 家公司固定主色` : '本區公司主色';
+  summary.textContent = companies.length ? `本區 ${companies.length} 家公司的主色` : '本區公司主色';
 }
 
 function regionKeysForBounds(index, bounds) {
@@ -655,9 +635,8 @@ async function renderOfficialRegion() {
       }
     }
     const visibleRoutes = new Set();
-    let visibleParts = 0;
+    const visibleByRoute = new Map();
     for (const [routeId, item] of byRoute) {
-      let routeIsVisible = false;
       const visibleComponents = [];
       for (const component of item.parts) {
         const points = component.map(([lng, lat]) => [lat, lng]);
@@ -666,10 +645,20 @@ async function renderOfficialRegion() {
         visibleComponents.push(points);
       }
       if (visibleComponents.length) {
+        visibleRoutes.add(routeId);
+        visibleByRoute.set(routeId, { item, visibleComponents });
+      }
+    }
+    const visibleCompanies = [...visibleByRoute.values()].map(({ item }) =>
+      String(item.properties.company ?? '').trim() || '未分類路線');
+    const companyColors = assignCompanyColors(visibleCompanies);
+    let visibleParts = 0;
+    for (const [routeId, { item, visibleComponents }] of visibleByRoute) {
         const paths = joinTouchingSegments(visibleComponents);
         const highlighted = [originRoute?.id, activeRoute?.id, pickedRoute?.id].includes(routeId);
-        const companyColor = stableCompanyColor(index, item.properties.company);
-        const stripe = stripeForCompanyLine(index, routeId, item.properties);
+        const companyName = String(item.properties.company ?? '').trim() || '未分類路線';
+        const companyColor = companyColors.get(companyName);
+        const stripe = stripeForCompanyLine(index, routeId, item.properties, companyColor);
         const lineWeight = highlighted ? 4.8 : 4.2;
         const sharedStyle = {
           opacity: .98,
@@ -700,23 +689,27 @@ async function renderOfficialRegion() {
           }
         }
         visibleParts += visibleComponents.length;
-        routeIsVisible = true;
-      }
-      if (routeIsVisible) visibleRoutes.add(routeId);
     }
-    renderCompanyColorLegend(index, visibleRoutes);
+    renderCompanyColorLegend(companyColors);
     for (const key of regionCellCache.keys()) if (!keys.includes(key)) regionCellCache.delete(key);
     const verifiedCount = visibleRoutes.size;
     const selectedRoute = activeRoute ? index.routes[activeRoute.id] : null;
     const selectedPoint = picked || origin;
+    const missingNames = [...new Set(visibleMissingRoutes(data.routes, data.points, index.routes, {
+      west: visibleBounds.getWest(), south: visibleBounds.getSouth(),
+      east: visibleBounds.getEast(), north: visibleBounds.getNorth(),
+    }).map((route) => routeLabel(route)).filter(Boolean))];
+    const visibleMissingText = missingNames.length
+      ? `附近未核實路線：${missingNames.slice(0, 2).join('、')}${missingNames.length > 2 ? `，另有 ${missingNames.length - 2} 種路線` : ''}`
+      : '';
     let note = verifiedCount
-      ? `本區有已核實線形 ${verifiedCount} 條；部分線路未顯示（包括山手線），原始軌段缺口保留，不用直線補接。`
-      : '本區暫無已核實線路。';
+      ? `本區有已核實線形 ${verifiedCount} 條${visibleMissingText ? `；${visibleMissingText}` : ''}；原始軌段缺口保留，不用直線補接。`
+      : (visibleMissingText ? `${visibleMissingText}；未核實線形不顯示。` : '本區暫無已核實線路。');
     if (activeRoute && selectedRoute?.confidence !== 'verified') note = `${routeLabel(activeRoute)}：暫無已核實線形。`;
     else if (selectedPoint && !routesAt(selectedPoint).some((route) => index.routes[route.id]?.confidence === 'verified')) {
       note = `${selectedPoint.name}：暫無已核實線形。`;
     }
-    else if (!visibleParts) note = '本區暫無已核實線路。';
+    else if (!visibleParts) note = visibleMissingText ? `${visibleMissingText}；未核實線形不顯示。` : '本區暫無已核實線路。';
     $('geometry-note').textContent = note;
     document.body.dataset.officialVisibleRoutes = String(verifiedCount);
     document.body.dataset.officialVisibleParts = String(visibleParts);
@@ -902,7 +895,7 @@ $('locate').addEventListener('click', () => {
 
 async function init() {
   if (!window.L) throw new Error('地圖程式未載入，請重新開啟。');
-  const responses = await Promise.all([fetch('../data/lines.json'), fetch('../data/stations.json')]);
+  const responses = await Promise.all([fetch('../data/lines.json?v=japan-fixes-20261207-4'), fetch('../data/stations.json?v=japan-fixes-20261207-4')]);
   if (responses.some((response) => !response.ok)) throw new Error('車站資料未載入，請重新開啟。');
   const [lines, catalog] = await Promise.all(responses.map((response) => response.json()));
   data = buildMapData(lines, catalog);

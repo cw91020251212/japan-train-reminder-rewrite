@@ -223,3 +223,15 @@ button { background: #fff; color: #2b4564; border-color: #c3d1ee; }
 .map-view-controls .map-view-button + .map-view-button { border-top-color: #d5daf0; }
 .map-view-controls .map-view-button:hover,
 .map-view-controls .map-view-button[aria-pressed="true"] { background: #e6ebff; color: #364cac; }
+
+
+/* Readable geometry notes and reachable city controls on narrow screens. */
+#places { flex-wrap: wrap; overflow: visible; }
+.geometry-controls p, .map-legend { font-size: 14px; line-height: 1.42; }
+.geometry-legend { gap: 5px; font-size: 13px; line-height: 1.4; }
+.geometry-legend strong { font-size: 13px; line-height: 1.4; }
+.geometry-legend small { font-size: 12px; }
+.company-color-details { font-size: 13px; line-height: 1.35; }
+.company-color-details summary { font-size: 13px; }
+.company-color-legend { max-height: 220px; gap: 6px 12px; }
+.company-color-key { gap: 7px; font-size: 13px; line-height: 1.3; }
