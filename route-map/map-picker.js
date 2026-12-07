@@ -1,5 +1,5 @@
 import { buildMapData, searchMapPoints, findMapPoint, distanceMeters, routeStations } from './map-data.js';
-import { assignCompanyColors, visibleMissingRoutes } from './map-presentation.mjs?v=route-map-assets-20261208-a1';
+import { assignCompanyColors } from './map-presentation.mjs?v=route-map-assets-20261208-b1';
 
 const params = new URLSearchParams(location.search);
 const selectionPurpose = params.get('select') === 'origin' ? 'origin' : 'destination';
@@ -7,6 +7,12 @@ const embedded = window.parent !== window;
 document.body.classList.toggle('embedded', embedded);
 const $ = (id) => document.getElementById(id);
 const status = (text) => { $('map-status').textContent = text; };
+function setGeometryNote(text) {
+  const note = $('geometry-note');
+  if (!note) return;
+  note.textContent = text || '';
+  note.hidden = !text;
+}
 let map, data, picked = null, origin = null;
 const fixedOriginName = params.get('fixedOrigin') || null;
 let needsOriginConfirmation = false, originConfirmed = false;
@@ -427,17 +433,16 @@ function renderTracks() {
   trackLayer.clearLayers();
   if (!$('show-tracks').checked) {
     regionRenderSerial++;
-    $('geometry-legend').hidden = true;
-    $('geometry-note').textContent = '線路已隱藏。';
+    setGeometryNote('鐵路線已隱藏。可在「更多」再打開。');
     return;
   }
-  $('geometry-legend').hidden = false;
+  setGeometryNote('');
   void renderOfficialRegion();
 }
 
 async function ensureRegionIndex() {
   if (regionIndex) return regionIndex;
-  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=route-map-assets-20261208-a1')
+  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=route-map-assets-20261208-b1')
     .then((response) => { if (!response.ok) throw new Error(`region index HTTP ${response.status}`); return response.json(); })
     .then((index) => {
       if (index.schemaVersion !== 1 || !index.grid || !index.cells || !index.routes) throw new Error('invalid region index');
@@ -453,7 +458,7 @@ async function loadRegionCell(index, key) {
   if (!regionCellLoads.has(key)) regionCellLoads.set(key, (async () => {
     const cell = index.cells[key];
     if (!cell?.path) throw new Error(`missing regional cell ${key}`);
-    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=route-map-assets-20261208-a1`);
+    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=route-map-assets-20261208-b1`);
     if (!response.ok) throw new Error(`regional cell HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error(`invalid regional cell ${key}`);
@@ -488,7 +493,7 @@ async function loadExternalGeometry(index, routeId) {
   const key = `${routeId}:${assetPath}`;
   if (externalGeometryCache.has(key)) return externalGeometryCache.get(key);
   if (!externalGeometryLoads.has(key)) externalGeometryLoads.set(key, (async () => {
-    const response = await fetch(`../data/${assetPath}?v=route-map-assets-20261208-a1`);
+    const response = await fetch(`../data/${assetPath}?v=route-map-assets-20261208-b1`);
     if (!response.ok) throw new Error(`external geometry HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)
@@ -649,8 +654,7 @@ function joinTouchingSegments(segments) {
 
 async function renderOfficialRegion() {
   const serial = ++regionRenderSerial;
-  $('geometry-legend').hidden = false;
-  $('geometry-note').textContent = '正在載入已核實線路…';
+  setGeometryNote('');
   delete document.body.dataset.officialVisibleRoutes;
   delete document.body.dataset.officialVisibleParts;
   delete document.body.dataset.officialLoadedCells;
@@ -660,7 +664,7 @@ async function renderOfficialRegion() {
     const bounds = map.getBounds().pad(.12);
     const keys = regionKeysForBounds(index, bounds);
     if (keys.length > 24) {
-      $('geometry-note').textContent = '請放大地圖載入線路。';
+      setGeometryNote('請放大地圖，先顯示附近路線。');
       return;
     }
     const visibleBounds = map.getBounds().pad(.2);
@@ -748,31 +752,13 @@ async function renderOfficialRegion() {
     }
     renderCompanyColorLegend(companyColors);
     for (const key of regionCellCache.keys()) if (!keys.includes(key)) regionCellCache.delete(key);
-    const verifiedCount = visibleRoutes.size;
-    const selectedRoute = activeRoute ? index.routes[activeRoute.id] : null;
-    const selectedPoint = picked || origin;
-    const missingNames = [...new Set(visibleMissingRoutes(data.routes, data.points, index.routes, {
-      west: visibleBounds.getWest(), south: visibleBounds.getSouth(),
-      east: visibleBounds.getEast(), north: visibleBounds.getNorth(),
-    }).map((route) => routeLabel(route)).filter(Boolean))];
-    const visibleMissingText = missingNames.length
-      ? `附近未核實路線：${missingNames.slice(0, 2).join('、')}${missingNames.length > 2 ? `，另有 ${missingNames.length - 2} 種路線` : ''}`
-      : '';
-    let note = verifiedCount
-      ? `本區有已核實線形 ${verifiedCount} 條${visibleMissingText ? `；${visibleMissingText}` : ''}；原始軌段缺口保留，不用直線補接。`
-      : (visibleMissingText ? `${visibleMissingText}；未核實線形不顯示。` : '本區暫無已核實線路。');
-    if (activeRoute && selectedRoute?.confidence !== 'verified') note = `${routeLabel(activeRoute)}：暫無已核實線形。`;
-    else if (selectedPoint && !routesAt(selectedPoint).some((route) => index.routes[route.id]?.confidence === 'verified')) {
-      note = `${selectedPoint.name}：暫無已核實線形。`;
-    }
-    else if (!visibleParts) note = visibleMissingText ? `${visibleMissingText}；未核實線形不顯示。` : '本區暫無已核實線路。';
-    $('geometry-note').textContent = note;
-    document.body.dataset.officialVisibleRoutes = String(verifiedCount);
+    setGeometryNote('');
+    document.body.dataset.officialVisibleRoutes = String(visibleRoutes.size);
     document.body.dataset.officialVisibleParts = String(visibleParts);
     document.body.dataset.officialLoadedCells = String(keys.length);
   } catch (error) {
     if (serial !== regionRenderSerial) return;
-    $('geometry-note').textContent = '線路資料暫時未能載入。';
+    setGeometryNote('路線暫時載入唔到，車站仍然可以點選。');
   }
 }
 
@@ -861,7 +847,7 @@ $('places').addEventListener('click', (event) => {
   if (point) {
     $('search-results').hidden = true;
     map.setView([point.lat, point.lng], 13);
-    status('直接點站名或圓點揀站；可拖動、放大地圖。');
+    status(`已移到${button.dataset.city}。`);
   }
 });
 $('origin-view').addEventListener('click', () => { if (origin) map.setView([origin.lat, origin.lng], 14); });
@@ -951,7 +937,7 @@ $('locate').addEventListener('click', () => {
 
 async function init() {
   if (!window.L) throw new Error('地圖程式未載入，請重新開啟。');
-  const responses = await Promise.all([fetch('../data/lines.json?v=route-map-assets-20261208-a1'), fetch('../data/stations.json?v=route-map-assets-20261208-a1')]);
+  const responses = await Promise.all([fetch('../data/lines.json?v=route-map-assets-20261208-b1'), fetch('../data/stations.json?v=route-map-assets-20261208-b1')]);
   if (responses.some((response) => !response.ok)) throw new Error('車站資料未載入，請重新開啟。');
   const [lines, catalog] = await Promise.all(responses.map((response) => response.json()));
   data = buildMapData(lines, catalog);
@@ -1021,6 +1007,6 @@ async function init() {
     if (origin) status(`已保留起站「${origin.name}」；下面列出${routeLabel(activeRoute)}沿線車站，揀一個做落車站。`);
     else if (picked) status(`已預選落車站「${picked.name}」；請先選起站，再揀落車站。`);
     else status(`已選擇${routeLabel(activeRoute)}；請先選起站，再揀落車站。`);
-  } else status(fixedOriginName ? `已保留車票起站「${fixedOriginName}」，直接點圖上落車站。` : selectionPurpose === 'origin' ? '先揀上車站並按「設為起站」；之後會列出該線車站揀落車站。' : '直接點站名或圓點揀站；可拖動、放大地圖。');
+  } else status(fixedOriginName ? `已保留起站「${fixedOriginName}」。點選落車站。` : selectionPurpose === 'origin' ? '點選上車站，再按「設為起站」。' : '點選落車站。');
 }
 init().catch((error) => { status(error.message || '地圖未能載入，請重新開啟。'); $('locate').disabled = true; });
