@@ -792,7 +792,9 @@ async function init() {
     showSearch();
   } else if (activeRoute) {
     showSearch();
-    status(`已保留起站「${origin.name}」；下面列出${routeLabel(activeRoute)}沿線車站，揀一個做落車站。`);
+    if (origin) status(`已保留起站「${origin.name}」；下面列出${routeLabel(activeRoute)}沿線車站，揀一個做落車站。`);
+    else if (picked) status(`已預選落車站「${picked.name}」；請先選起站，再揀落車站。`);
+    else status(`已選擇${routeLabel(activeRoute)}；請先選起站，再揀落車站。`);
   } else status(fixedOriginName ? `已保留車票起站「${fixedOriginName}」，直接點圖上落車站。` : selectionPurpose === 'origin' ? '先揀上車站並按「設為起站」；之後會列出該線車站揀落車站。' : '直接點站名或圓點揀站；可拖動、放大地圖。');
 }
 init().catch((error) => { status(error.message || '地圖未能載入，請重新開啟。'); $('locate').disabled = true; });

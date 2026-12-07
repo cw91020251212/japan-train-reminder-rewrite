@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>日本車站輕量地圖</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; color: #17324a; background: #f6f8fa; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 14px 14px calc(18px + env(safe-area-inset-bottom)); max-width: 760px; margin-inline: auto; }
+    h1 { margin: 0 0 10px; font-size: 21px; }
+    .lead { margin: 0 0 12px; color: #4b5d6b; font-size: 14px; line-height: 1.5; }
+    form { display: flex; gap: 8px; }
+    input { min-width: 0; flex: 1; min-height: 46px; border: 1px solid #9aabb8; border-radius: 10px; padding: 0 12px; font: inherit; background: white; }
+    button, .full-link { min-height: 44px; border: 0; border-radius: 10px; padding: 0 14px; font: inherit; font-weight: 650; cursor: pointer; }
+    form button { background: #17635c; color: white; }
+    #status { min-height: 24px; margin: 8px 0; color: #435766; font-size: 13px; }
+    #mini-map { position: relative; height: min(48vh, 430px); min-height: 300px; overflow: hidden; border-radius: 12px; background: #e8eef0; border: 1px solid #c8d2d8; touch-action: manipulation; }
+    #mini-map .tile { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
+    #mini-map .marker { position: absolute; transform: translate(-50%,-50%); display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 2px solid white; border-radius: 50%; background: #2374bd; color: white; box-shadow: 0 1px 6px #1d334b88; }
+    #mini-map .marker.selected { width: 34px; height: 34px; background: #d34c32; font-size: 16px; z-index: 2; }
+    #mini-map .marker:focus-visible { outline: 3px solid #ffd64d; }
+    #results { display: grid; gap: 6px; margin: 10px 0 14px; }
+    #results button { text-align: left; border: 1px solid #c6d1d8; background: white; color: #17324a; }
+    #results button[aria-pressed="true"] { border-color: #17635c; box-shadow: 0 0 0 2px #17635c33; }
+    .muted { color: #657783; font-size: 12px; }
+    .action-link { width: 100%; margin: 8px 0 4px; background: #17635c; color: white; }
+    .action-link:disabled { background: #8da4a1; cursor: not-allowed; }
+    .full-link { width: 100%; margin: 8px 0; background: #e2edf5; color: #13496f; border: 1px solid #bbd0df; }
+    #full-view { position: fixed; inset: 0; z-index: 5; padding: 8px; background: #f6f8fa; }
+    #full-view[hidden] { display: none; }
+    #full-view button { min-height: 38px; margin-bottom: 6px; background: #e2edf5; color: #13496f; }
+    #full-map-frame { display: block; width: 100%; height: calc(100dvh - 58px); border: 0; border-radius: 10px; background: white; }
+    footer { margin-top: 8px; color: #657783; font-size: 11px; line-height: 1.4; }
+  </style>
+  <script src="./lite-picker.js?v=lite-20261207-confirm-select-2" defer></script>
+</head>
+<body>
+  <section id="lite-view">
+    <h1>日本車站輕量地圖</h1>
+    <p class="lead">先用簡化街圖找站；需要拖動、切換已核實線路或查看完整資料時，可隨時開啟原有互動地圖。</p>
+    <form id="search-form" role="search">
+      <label class="sr-only" for="station-search" style="position:absolute;clip:rect(0,0,0,0)">搜尋日本車站</label>
+      <input id="station-search" type="search" autocomplete="off" placeholder="車站名稱，例如 東京" aria-label="搜尋日本車站">
+      <button type="submit">搜尋</button>
+    </form>
+    <p id="status" role="status" aria-live="polite">輸入站名即可搜尋；簡圖只顯示車站點，不繪製未核實路線。</p>
+    <div id="mini-map" role="application" aria-label="附近街圖與車站點"></div>
+    <button type="button" id="use-station" class="action-link" disabled>搜尋後選擇車站</button>
+    <button type="button" id="open-full" class="full-link">開啟完整互動地圖（街道底圖／已核實線路）</button>
+    <div id="results" role="listbox" aria-label="車站搜尋結果"></div>
+    <p class="muted">輕量模式只載入附近街圖與搜尋站點索引；不支援拖動地圖，也不繪製鐵路線。</p>
+    <footer>© OpenStreetMap contributors · 車站點依日本鐵路資料；附近站點僅作位置參考。</footer>
+  </section>
+  <section id="full-view" hidden>
+    <button type="button" id="back-lite">返回輕量地圖</button>
+    <iframe id="full-map-frame" title="完整互動鐵路地圖" loading="lazy"></iframe>
+  </section>
+</body>
+</html>
