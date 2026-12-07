@@ -535,6 +535,18 @@ function regionKeysForBounds(index, bounds) {
   return keys;
 }
 
+function joinTouchingSegments(segments) {
+  const paths = [];
+  for (const segment of segments) {
+    const previous = paths.at(-1);
+    const last = previous?.at(-1);
+    const first = segment[0];
+    if (last && first && last[0] === first[0] && last[1] === first[1]) previous.push(...segment.slice(1));
+    else paths.push(segment.slice());
+  }
+  return paths;
+}
+
 async function renderOfficialRegion() {
   const serial = ++regionRenderSerial;
   $('geometry-legend').hidden = false;
@@ -573,37 +585,42 @@ async function renderOfficialRegion() {
     let visibleParts = 0;
     for (const [routeId, item] of byRoute) {
       let routeIsVisible = false;
+      const visibleComponents = [];
       for (const component of item.parts) {
         const points = component.map(([lng, lat]) => [lat, lng]);
         const layerBounds = L.latLngBounds(points);
         if (!visibleBounds.intersects(layerBounds)) continue;
+        visibleComponents.push(points);
+      }
+      if (visibleComponents.length) {
+        const paths = joinTouchingSegments(visibleComponents);
         const highlighted = [originRoute?.id, activeRoute?.id, pickedRoute?.id].includes(routeId);
         const companyColor = stableCompanyColor(index, item.properties.company);
         const stripe = stripeForCompanyLine(index, routeId, item.properties);
         const lineWeight = highlighted ? 4.8 : 4.2;
         const sharedStyle = {
           opacity: .98,
-          lineCap: 'round', lineJoin: 'round', smoothFactor: 1,
+          lineCap: 'square', lineJoin: 'round', smoothFactor: 1,
           interactive: false,
         };
-        L.polyline(points, {
+        L.polyline(paths, {
           ...sharedStyle, color: '#fff', weight: lineWeight + 4.4,
           className: 'verified-track-halo',
         }).addTo(trackLayer);
-        L.polyline(points, {
+        L.polyline(paths, {
           ...sharedStyle, color: '#172c26', weight: lineWeight + 2,
           className: 'verified-track-outline',
         }).addTo(trackLayer);
-        L.polyline(points, {
+        L.polyline(paths, {
           ...sharedStyle, color: companyColor, weight: lineWeight,
           className: 'verified-track-company',
         }).addTo(trackLayer);
-        if (stripe) L.polyline(points, {
+        if (stripe) L.polyline(paths, {
           ...sharedStyle, color: stripe.color, weight: Math.max(2.8, lineWeight - 1.3),
           dashArray: stripe.dashArray, lineCap: 'butt',
           className: 'verified-track-stripe',
         }).addTo(trackLayer);
-        visibleParts++;
+        visibleParts += visibleComponents.length;
         routeIsVisible = true;
       }
       if (routeIsVisible) visibleRoutes.add(routeId);
