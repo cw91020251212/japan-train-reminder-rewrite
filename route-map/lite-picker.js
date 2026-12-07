@@ -7,23 +7,32 @@
   const form = document.querySelector('#search-form');
   const status = document.querySelector('#status');
   const results = document.querySelector('#results');
-  const map = document.querySelector('#mini-map');
   const useStation = document.querySelector('#use-station');
   const fullView = document.querySelector('#full-view');
   const liteView = document.querySelector('#lite-view');
   const fullFrame = document.querySelector('#full-map-frame');
+  const linePanel = document.querySelector('#line-panel');
+  const lineLabel = document.querySelector('#line-label');
+  const sequenceNote = document.querySelector('#sequence-note');
+  const track = document.querySelector('#station-track');
+  const sequence = document.querySelector('#station-sequence');
+  const chooserWrap = document.querySelector('#line-chooser-wrap');
+  const chooser = document.querySelector('#line-chooser');
   let indexPromise = null;
   let points = [];
   let routeLabels = [];
+  let schematicRoutes = [];
+  let pointsByRouteIdentity = new Map();
   let selected = null;
   let selectionConfirmed = false;
   let origin = null;
   let destination = null;
   let originConfirmed = false;
   let contextReady = false;
-  let tileSerial = 0;
   let debounce = 0;
   let parentFullscreen = false;
+  let diagramOptions = [];
+  let activeDiagramKey = null;
 
   const initialName = (purpose === 'origin' ? params.get('origin') : params.get('destination')) || '東京';
   search.value = initialName;
@@ -81,23 +90,46 @@
     const role = purpose === 'origin' ? '上車站' : '落車站';
     search.placeholder = `搜尋${role}，例如 東京`;
     search.setAttribute('aria-label', `搜尋日本${role}`);
-    map.setAttribute('aria-label', `附近街圖與${role}車站點`);
     updateAction();
   }
 
   function loadIndex() {
-    if (!indexPromise) indexPromise = fetch('../data/lite-stations.json')
-      .then((response) => {
-        if (!response.ok) throw new Error(`站點索引載入失敗（${response.status}）`);
+    if (!indexPromise) indexPromise = Promise.all([
+      fetch('../data/lite-stations.json').then((response) => {
+        if (!response.ok) throw new Error(`車站索引載入失敗（${response.status}）`);
         return response.json();
-      })
-      .then((index) => {
-        if (index.schema !== 2 || !Array.isArray(index.points) || !Array.isArray(index.routes)) throw new Error('站點索引格式不正確');
-        points = index.points;
-        routeLabels = index.routes;
-        resolveContext();
-        return points;
-      }).catch((error) => { indexPromise = null; throw error; });
+      }),
+      fetch('../data/lite-line-schematics.json').then((response) => {
+        if (!response.ok) throw new Error(`線路站序載入失敗（${response.status}）`);
+        return response.json();
+      }),
+    ]).then(([index, diagramData]) => {
+      if (index.schema !== 2 || !Array.isArray(index.points) || !Array.isArray(index.routes)) throw new Error('車站索引格式不正確');
+      if (diagramData.schema !== 1 || !Array.isArray(diagramData.routes) || diagramData.routes.length !== index.routes.length) {
+        throw new Error('線路站序與車站索引版本不一致');
+      }
+      for (let routeIndex = 0; routeIndex < index.routes.length; routeIndex++) {
+        if (diagramData.routes[routeIndex]?.label !== index.routes[routeIndex]) {
+          throw new Error(`第 ${routeIndex + 1} 條路線身份不一致；已停止繪製連線`);
+        }
+      }
+      points = index.points;
+      routeLabels = index.routes;
+      schematicRoutes = diagramData.routes;
+      pointsByRouteIdentity = new Map();
+      for (const point of points) {
+        for (const routeIndex of point[6] || []) {
+          for (const id of point[5] || []) {
+            const key = `${routeIndex}\u001f${id}`;
+            const matching = pointsByRouteIdentity.get(key) || [];
+            matching.push(point);
+            pointsByRouteIdentity.set(key, matching);
+          }
+        }
+      }
+      resolveContext();
+      return points;
+    }).catch((error) => { indexPromise = null; throw error; });
     return indexPromise;
   }
 
@@ -113,100 +145,145 @@
       .slice(0, 30);
   }
 
-  function worldPixel(point, zoom) {
-    const size = 256 * 2 ** zoom;
-    const lat = Math.max(-85.0511, Math.min(85.0511, point[2])) * Math.PI / 180;
-    return {
-      x: (point[3] + 180) / 360 * size,
-      y: (1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2 * size,
-      size,
-    };
+  function matchingDiagrams(point) {
+    if (!point) return [];
+    const ids = new Set((point[5] || []).map(String));
+    const options = [];
+    for (const routeIndex of point[6] || []) {
+      const group = schematicRoutes[routeIndex];
+      if (!group) continue;
+      for (const path of group.paths || []) {
+        const matchingIndexes = [];
+        path.stops.forEach((stop, stopIndex) => {
+          if (stop.name === point[1] && stop.ids.some((id) => ids.has(String(id)))) matchingIndexes.push(stopIndex);
+        });
+        if (matchingIndexes.length !== 1) continue;
+        options.push({
+          key: `${routeIndex}\u001f${path.id}`,
+          routeIndex,
+          label: group.label,
+          path,
+          selectedIndex: matchingIndexes[0],
+        });
+      }
+    }
+    return options;
   }
 
-  function showMap(point) {
-    const width = map.clientWidth;
-    const height = map.clientHeight;
-    const zoom = 15;
-    const center = worldPixel(point, zoom);
-    const centerTileX = Math.floor(center.x / 256);
-    const centerTileY = Math.floor(center.y / 256);
-    const centerTilePx = center.x - centerTileX * 256;
-    const centerTilePy = center.y - centerTileY * 256;
-    const left = width / 2 - centerTilePx;
-    const top = height / 2 - centerTilePy;
-    const serial = ++tileSerial;
-    map.replaceChildren();
-    status.textContent = `${point[1]}；載入附近簡圖…`;
+  function pointForStop(stop, routeIndex) {
+    const unique = new Map();
+    for (const id of stop.ids) {
+      for (const point of pointsByRouteIdentity.get(`${routeIndex}\u001f${id}`) || []) {
+        if (point[1] === stop.name) unique.set(point[0], point);
+      }
+    }
+    return unique.size === 1 ? [...unique.values()][0] : null;
+  }
 
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const x = centerTileX + dx;
-      const y = centerTileY + dy;
-      const img = document.createElement('img');
-      img.className = 'tile';
-      img.alt = '';
-      img.draggable = false;
-      img.referrerPolicy = 'strict-origin-when-cross-origin';
-      img.src = `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
-      img.style.left = `${left + dx * 256}px`;
-      img.style.top = `${top + dy * 256}px`;
-      img.addEventListener('error', () => {
-        if (serial === tileSerial) status.textContent = `${point[1]}；街圖暫未載入，仍可搜尋車站或開啟完整地圖。`;
-      }, { once: true });
-      img.addEventListener('load', () => {
-        if (serial === tileSerial && !status.textContent.includes('街圖暫未載入')) status.textContent = `${point[1]}；簡圖已就緒。附近站點只作位置參考。`;
-      }, { once: true });
-      map.append(img);
+  function optionLabel(option, segmentNumber) {
+    const first = option.path.stops[0]?.name || '未命名';
+    const last = option.path.stops.at(-1)?.name || '未命名';
+    const segment = `${first} → ${last}`;
+    const suffix = segmentNumber ? ` · 路段 ${segmentNumber}` : '';
+    return `${option.label} · ${segment}${suffix}`;
+  }
+
+  function renderSequence(option) {
+    const stops = option.path.stops;
+    const currentIndex = option.selectedIndex;
+    lineLabel.textContent = `${option.label} · ${stops.length} 站 · 資料序列 ${stops[0]?.name || ''} → ${stops.at(-1)?.name || ''}`;
+    const before = currentIndex > 0 ? stops[currentIndex - 1].name : '序列開首';
+    const after = currentIndex + 1 < stops.length ? stops[currentIndex + 1].name : '序列末站';
+    sequenceNote.textContent = `目前選站：${selected[1]}（第 ${currentIndex + 1}/${stops.length} 站）；資料序號後一站：${after}；前一站：${before}。`;
+    sequence.replaceChildren();
+
+    stops.forEach((stop, stopIndex) => {
+      const item = document.createElement('li');
+      item.className = 'station-stop';
+      const isCurrent = stopIndex === currentIndex;
+      const isNeighbor = Math.abs(stopIndex - currentIndex) === 1;
+      if (isCurrent) item.classList.add('is-current');
+      else if (isNeighbor) item.classList.add('is-neighbor');
+
+      const dot = document.createElement('span');
+      dot.className = 'stop-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = stop.name || '（未命名車站）';
+      const nextPoint = pointForStop(stop, option.routeIndex);
+      button.disabled = isCurrent || !nextPoint;
+      const role = isCurrent ? '目前選站' : stopIndex === currentIndex + 1 ? '資料序號下一站' : stopIndex === currentIndex - 1 ? '資料序號上一站' : '';
+      const availability = nextPoint ? '可點選此站' : '缺少可用站點身份，不能從此處選取';
+      button.title = `${stop.name}：${availability}`;
+      button.setAttribute('aria-label', `${stopIndex + 1} ${stop.name}${role ? `，${role}` : ''}${nextPoint ? '' : '，缺少一般選站身份'}`);
+      if (nextPoint) button.addEventListener('click', () => { void runSearch(nextPoint[1], false, nextPoint); });
+
+      const index = document.createElement('span');
+      index.className = 'stop-index';
+      index.textContent = `第 ${stopIndex + 1} 站`;
+      const position = document.createElement('span');
+      position.className = 'stop-position';
+      position.textContent = isCurrent ? '目前選站' : role || (nextPoint ? '可點選' : '身份待核對');
+      item.append(dot, button, index, position);
+      sequence.append(item);
+    });
+
+    requestAnimationFrame(() => {
+      const current = sequence.querySelector('.is-current');
+      if (!current) return;
+      const left = current.offsetLeft - Math.max(0, (track.clientWidth - current.clientWidth) / 2);
+      track.scrollLeft = left;
+    });
+  }
+
+  function renderLineDiagram(point) {
+    diagramOptions = matchingDiagrams(point);
+    linePanel.hidden = false;
+    sequence.replaceChildren();
+    chooser.replaceChildren();
+    if (!diagramOptions.length) {
+      chooserWrap.hidden = true;
+      lineLabel.textContent = '沒有可精確對應的已驗證路線站序';
+      sequenceNote.textContent = `「${point[1]}」目前沒有同時符合路線身份與站點身份的站序記錄；不繪製推測連線。`;
+      activeDiagramKey = null;
+      return false;
     }
 
-    const marker = document.createElement('button');
-    marker.type = 'button';
-    marker.className = 'marker selected';
-    marker.style.left = `${width / 2}px`;
-    marker.style.top = `${height / 2}px`;
-    marker.setAttribute('aria-label', `目前選擇 ${point[1]}；點擊確認此站`);
-    marker.title = `確認選擇 ${point[1]}`;
-    marker.textContent = '●';
-    marker.addEventListener('click', () => confirmPoint(point));
-    map.append(marker);
-
-    const centerList = worldPixel(point, zoom);
-    const nearby = points.filter((other) => other[0] !== point[0] && other[4] === 1).map((other) => {
-      const pos = worldPixel(other, zoom);
-      let dx = pos.x - centerList.x;
-      if (dx > pos.size / 2) dx -= pos.size;
-      if (dx < -pos.size / 2) dx += pos.size;
-      return { point: other, x: width / 2 + dx, y: height / 2 + pos.y - centerList.y };
-    }).filter((item) => item.x >= 10 && item.x <= width - 10 && item.y >= 10 && item.y <= height - 10)
-      .sort((a, b) => Math.hypot(a.x - width / 2, a.y - height / 2) - Math.hypot(b.x - width / 2, b.y - height / 2))
-      .slice(0, 60);
-    for (const item of nearby) {
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = 'marker';
-      dot.style.left = `${item.x}px`;
-      dot.style.top = `${item.y}px`;
-      dot.setAttribute('aria-label', `選擇附近車站 ${item.point[1]}`);
-      dot.title = item.point[1];
-      dot.addEventListener('click', () => {
-        search.value = item.point[1];
-        selectPoint(item.point, true);
-      });
-      map.append(dot);
+    const labels = diagramOptions.map((item) => item.label);
+    const duplicateCounts = new Map();
+    for (const label of labels) duplicateCounts.set(label, (duplicateCounts.get(label) || 0) + 1);
+    const segmentNumbers = new Map();
+    for (const option of diagramOptions) {
+      const segmentNumber = (segmentNumbers.get(option.label) || 0) + 1;
+      segmentNumbers.set(option.label, segmentNumber);
+      const choice = document.createElement('option');
+      choice.value = option.key;
+      choice.textContent = optionLabel(option, duplicateCounts.get(option.label) > 1 ? segmentNumber : 0);
+      chooser.append(choice);
     }
+    chooserWrap.hidden = diagramOptions.length < 2;
+    const active = diagramOptions.find((item) => item.key === activeDiagramKey) || diagramOptions[0];
+    activeDiagramKey = active.key;
+    chooser.value = active.key;
+    renderSequence(active);
+    return true;
   }
 
   function selectPoint(point, confirmed = true) {
     selected = point;
     selectionConfirmed = confirmed;
-    for (const button of results.querySelectorAll('button')) {
+    for (const button of results.querySelectorAll('button[data-point-id]')) {
       button.setAttribute('aria-pressed', String(button.dataset.pointId === point[0]));
     }
     updateAction();
-    showMap(point);
-  }
-
-  function confirmPoint(point) {
-    selectPoint(point, true);
+    const hasDiagram = renderLineDiagram(point);
+    if (hasDiagram) {
+      const routeCount = diagramOptions.length;
+      status.textContent = `${point[1]}：找到 ${routeCount} 條可精確對應的路線序列；目前只顯示資料站序，不代表地理軌道走向。`;
+    } else {
+      status.textContent = `${point[1]}：沒有可精確確認的線路站序；不以直線猜接，可改開地理詳圖查看已核實軌跡。`;
+    }
   }
 
   function setStationParams(url, field, point) {
@@ -256,7 +333,7 @@
       sessionStorage.setItem('jtr.mapSelection', JSON.stringify(selection));
       location.assign(new URL('../?railmap_apply=1', location.href).href);
     } catch {
-      status.textContent = '無法接回提醒器；可開啟完整互動地圖，或重新載入後再試。';
+      status.textContent = '無法接回提醒器；可開啟地理詳圖，或重新載入後再試。';
     }
   }
 
@@ -269,10 +346,12 @@
         purpose = 'destination';
         selected = null;
         selectionConfirmed = false;
+        activeDiagramKey = null;
         search.value = '';
         results.replaceChildren();
+        linePanel.hidden = true;
         updatePurposeUi();
-        status.textContent = `起站已選為「${origin[1]}」。請再搜尋並選擇落車站。`;
+        status.textContent = `起站已選為「${origin[1]}」。請搜尋並選擇落車站；線路站序會隨選站顯示。`;
         search.focus();
         return;
       }
@@ -283,29 +362,28 @@
     sendSelection();
   }
 
-  async function runSearch(query, initial = false) {
+  async function runSearch(query, initial = false, preferredPoint = null) {
     const q = query.trim();
     if (!q) {
-      status.textContent = '輸入站名即可搜尋。';
+      status.textContent = '輸入站名即可查看線路站序。';
       results.replaceChildren();
       selected = null;
       selectionConfirmed = false;
-      map.replaceChildren();
+      linePanel.hidden = true;
       updateAction();
       return;
     }
-    const start = performance.now();
-    status.textContent = '搜尋日本車站…';
+    status.textContent = '搜尋車站及站序…';
     results.replaceChildren();
     selected = null;
     selectionConfirmed = false;
+    linePanel.hidden = true;
     updateAction();
     try {
       await loadIndex();
       const matches = searchPoints(q);
       if (!matches.length) {
         status.textContent = `找不到「${q}」；可改用日文站名搜尋。`;
-        map.replaceChildren();
         return;
       }
       const exact = matches.filter((point) => point[1] === q);
@@ -317,26 +395,35 @@
         button.dataset.pointId = point[0];
         button.setAttribute('role', 'option');
         button.setAttribute('aria-pressed', 'false');
-        const routes = exactNameCounts.get(point[1]) > 1
-          ? (point[6] || []).map((id) => routeLabels[id]).filter(Boolean)
-          : [];
-        const lineDetail = routes.length ? `　${routes.join(' / ')}` : '';
-        button.textContent = `${point[1]}${lineDetail}　${point[4] ? '可見已核實路線站點' : '只顯示已選站點'}`;
+        const routes = (point[6] || []).map((id) => routeLabels[id]).filter(Boolean);
+        const lineDetail = routes.length ? routes.join(' / ') : '沒有可核實站序';
+        const title = document.createElement('span');
+        title.textContent = point[1];
+        const detail = document.createElement('small');
+        detail.textContent = `${exactNameCounts.get(point[1]) > 1 ? '同名站・' : ''}${lineDetail}`;
+        button.append(title, detail);
         button.addEventListener('click', () => selectPoint(point, true));
         results.append(button);
       }
       const known = purpose === 'origin' ? origin : destination;
-      const chosen = (known && matches.find((point) => point[0] === known[0])) || exact[0] || matches[0];
-      const identityIsClear = !!(known && chosen[0] === known[0]) || exact.length === 1 || (exact.length === 0 && matches.length === 1);
+      const preferred = preferredPoint && matches.find((point) => point[0] === preferredPoint[0]);
+      const chosen = preferred
+        || (known && matches.find((point) => point[0] === known[0]))
+        || exact[0]
+        || matches[0];
+      const identityIsClear = !!preferred
+        || (!!known && chosen[0] === known[0])
+        || exact.length === 1
+        || (exact.length === 0 && matches.length === 1);
       if (initial || !selected) selectPoint(chosen, identityIsClear);
-      status.textContent = identityIsClear
-        ? `${matches.length} 個相符站名；已載入附近簡圖。選站後會返回提醒器。`
-        : `${matches.length} 個相符站名；同名站請先在清單點選正確車站，再確認。`;
+      if (!identityIsClear) {
+        status.textContent = `${matches.length} 個相符站名；請在結果清單點選正確的車站身份。`;
+        updateAction();
+      }
       if (selected && !selectionConfirmed) updateAction();
       if (initial && matches.length === 1 && identityIsClear) useStation.focus({ preventScroll: true });
-      void start;
     } catch (error) {
-      status.textContent = error.message || '暫時不能搜尋車站。';
+      status.textContent = `${error.message || '暫時不能載入線路站序。'}；仍可開啟地理詳圖。`;
     }
   }
 
@@ -350,11 +437,19 @@
     fullView.hidden = false;
   }
 
+  chooser.addEventListener('change', () => {
+    const option = diagramOptions.find((item) => item.key === chooser.value);
+    if (!option) return;
+    activeDiagramKey = option.key;
+    renderSequence(option);
+    status.textContent = `${selected[1]}：目前顯示 ${option.label} 的站序；連線只代表序列先後，不代表地理軌道走向。`;
+  });
   form.addEventListener('submit', (event) => { event.preventDefault(); void runSearch(search.value); });
   search.addEventListener('input', () => {
     clearTimeout(debounce);
     selected = null;
     selectionConfirmed = false;
+    linePanel.hidden = true;
     updateAction();
     debounce = setTimeout(() => { if (search.value.trim()) void runSearch(search.value); }, 120);
   });
