@@ -1,5 +1,5 @@
 import { buildMapData, searchMapPoints, findMapPoint, distanceMeters, routeStations } from './map-data.js';
-import { assignCompanyColors, visibleMissingRoutes } from './map-presentation.mjs?v=japan-fixes-20261207-4';
+import { assignCompanyColors, visibleMissingRoutes } from './map-presentation.mjs?v=route-map-assets-20261207-a1';
 
 const params = new URLSearchParams(location.search);
 const selectionPurpose = params.get('select') === 'origin' ? 'origin' : 'destination';
@@ -437,7 +437,7 @@ function renderTracks() {
 
 async function ensureRegionIndex() {
   if (regionIndex) return regionIndex;
-  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=yamanote-osm-20261207-1')
+  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=route-map-assets-20261207-a1')
     .then((response) => { if (!response.ok) throw new Error(`region index HTTP ${response.status}`); return response.json(); })
     .then((index) => {
       if (index.schemaVersion !== 1 || !index.grid || !index.cells || !index.routes) throw new Error('invalid region index');
@@ -453,7 +453,7 @@ async function loadRegionCell(index, key) {
   if (!regionCellLoads.has(key)) regionCellLoads.set(key, (async () => {
     const cell = index.cells[key];
     if (!cell?.path) throw new Error(`missing regional cell ${key}`);
-    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=japan-fixes-20261207-4`);
+    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=route-map-assets-20261207-a1`);
     if (!response.ok) throw new Error(`regional cell HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error(`invalid regional cell ${key}`);
@@ -488,7 +488,7 @@ async function loadExternalGeometry(index, routeId) {
   const key = `${routeId}:${assetPath}`;
   if (externalGeometryCache.has(key)) return externalGeometryCache.get(key);
   if (!externalGeometryLoads.has(key)) externalGeometryLoads.set(key, (async () => {
-    const response = await fetch(`../data/${assetPath}?v=yamanote-osm-20261207-1`);
+    const response = await fetch(`../data/${assetPath}?v=route-map-assets-20261207-a1`);
     if (!response.ok) throw new Error(`external geometry HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)
@@ -951,7 +951,7 @@ $('locate').addEventListener('click', () => {
 
 async function init() {
   if (!window.L) throw new Error('地圖程式未載入，請重新開啟。');
-  const responses = await Promise.all([fetch('../data/lines.json?v=japan-fixes-20261207-4'), fetch('../data/stations.json?v=japan-fixes-20261207-4')]);
+  const responses = await Promise.all([fetch('../data/lines.json?v=route-map-assets-20261207-a1'), fetch('../data/stations.json?v=route-map-assets-20261207-a1')]);
   if (responses.some((response) => !response.ok)) throw new Error('車站資料未載入，請重新開啟。');
   const [lines, catalog] = await Promise.all(responses.map((response) => response.json()));
   data = buildMapData(lines, catalog);
