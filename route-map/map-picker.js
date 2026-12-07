@@ -1,6 +1,7 @@
 import { buildMapData, searchMapPoints, findMapPoint, distanceMeters, routeStations } from './map-data.js';
-import { assignCompanyColors } from './map-presentation.mjs?v=route-map-assets-20261208-c1';
-import { PREFECTURES, prefectureAt } from './prefectures.mjs?v=route-map-assets-20261208-c1';
+import { assignCompanyColors } from './map-presentation.mjs?v=route-map-assets-20261208-d1';
+import { PREFECTURES, prefectureAt } from './prefectures.mjs?v=route-map-assets-20261208-d1';
+import { stationListVisible } from './line-list.mjs?v=route-map-assets-20261208-d1';
 
 const params = new URLSearchParams(location.search);
 const selectionPurpose = params.get('select') === 'origin' ? 'origin' : 'destination';
@@ -26,6 +27,7 @@ let originRoutes = [];
 let activeRoute = null;
 let originRoute = null;
 let pickedRoute = null;
+let lineListOpen = false;
 let geometrySource = params.get('geometry') === 'site' ? 'site' : 'official';
 let regionIndex = null;
 let regionIndexPromise = null;
@@ -309,17 +311,36 @@ function syncSearchSelection() {
   }
 }
 
+function syncLineListButton() {
+  const button = $('line-list-toggle');
+  if (!button) return;
+  button.setAttribute('aria-expanded', String(lineListOpen));
+  button.textContent = lineListOpen ? '收起完善' : '完善';
+}
+
+function setLineListOpen(open) {
+  lineListOpen = open && !!activeRoute;
+  syncLineListButton();
+  showSearch();
+}
+
 function renderLinePanel() {
   const panel = $('line-panel');
+  const wasHidden = panel.hidden;
+  const finish = () => {
+    if (wasHidden !== panel.hidden) requestAnimationFrame(() => map?.invalidateSize());
+  };
   const base = origin || picked;
   if (!base || !data) {
     panel.hidden = true;
     originRoutes = [];
     activeRoute = null;
     pickedRoute = null;
+    setLineListOpen(false);
     renderPickedRouteChooser();
     renderTracks();
     $('station-search').placeholder = '站名，例如 新宿';
+    finish();
     return;
   }
   originRoutes = routesAt(base).slice().sort((a, b) =>
@@ -328,9 +349,11 @@ function renderLinePanel() {
     panel.hidden = true;
     activeRoute = null;
     pickedRoute = null;
+    setLineListOpen(false);
     renderPickedRouteChooser();
     renderTracks();
     $('station-search').placeholder = '站名，例如 新宿';
+    finish();
     return;
   }
   if (!activeRoute || !originRoutes.some((route) => route.id === activeRoute.id)) {
@@ -354,16 +377,14 @@ function renderLinePanel() {
     ? originRoutes.length > 1
       ? '同名站有多條線：先在上面揀正確路線，再按「設為起站」。'
       : '按「設為起站」鎖定這條線，再揀落車站。'
-    : !origin ? '可先選這個站所屬路線，再沿線揀站；不影響自由揀站。' : '';
-  const focusPoint = picked || origin;
-  const sequenceIndex = focusPoint ? stations.findIndex((point) => point.id === focusPoint.id) : -1;
-  const sequenceHint = sequenceIndex >= 0
-    ? `目前選站：${focusPoint.name}，第 ${sequenceIndex + 1}/${stations.length} 站；前站：${sequenceIndex > 0 ? stations[sequenceIndex - 1].name : '起點'}；後站：${sequenceIndex + 1 < stations.length ? stations[sequenceIndex + 1].name : '終點'}。`
-    : '點選此線車站後會顯示站序及前後站。';
-  $('line-panel-hint').textContent = `${pickOriginHint}${routeLabel(activeRoute)} · ${stations.length} 個車站。${sequenceHint}${origin ? '下面揀落車站，或直接點地圖。' : ''}`;
-  $('station-search').placeholder = '沿線車站：輸入或選擇';
+    : '';
+  $('line-panel-hint').textContent = `${pickOriginHint}${routeLabel(activeRoute)} · ${stations.length} 個車站。點地圖揀下一站，或按「完善」沿同一條線揀。`;
+  $('station-search').placeholder = '站名，例如 新宿';
+  syncLineListButton();
   renderPickedRouteChooser();
   renderTracks();
+  if (lineListOpen) showSearch();
+  finish();
 }
 
 function updateSelection() {
@@ -497,7 +518,7 @@ function renderTracks() {
 
 async function ensureRegionIndex() {
   if (regionIndex) return regionIndex;
-  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=route-map-assets-20261208-c1')
+  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=route-map-assets-20261208-d1')
     .then((response) => { if (!response.ok) throw new Error(`region index HTTP ${response.status}`); return response.json(); })
     .then((index) => {
       if (index.schemaVersion !== 1 || !index.grid || !index.cells || !index.routes) throw new Error('invalid region index');
@@ -513,7 +534,7 @@ async function loadRegionCell(index, key) {
   if (!regionCellLoads.has(key)) regionCellLoads.set(key, (async () => {
     const cell = index.cells[key];
     if (!cell?.path) throw new Error(`missing regional cell ${key}`);
-    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=route-map-assets-20261208-c1`);
+    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=route-map-assets-20261208-d1`);
     if (!response.ok) throw new Error(`regional cell HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error(`invalid regional cell ${key}`);
@@ -548,7 +569,7 @@ async function loadExternalGeometry(index, routeId) {
   const key = `${routeId}:${assetPath}`;
   if (externalGeometryCache.has(key)) return externalGeometryCache.get(key);
   if (!externalGeometryLoads.has(key)) externalGeometryLoads.set(key, (async () => {
-    const response = await fetch(`../data/${assetPath}?v=route-map-assets-20261208-c1`);
+    const response = await fetch(`../data/${assetPath}?v=route-map-assets-20261208-d1`);
     if (!response.ok) throw new Error(`external geometry HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)
@@ -859,10 +880,11 @@ function showSearch() {
   list.replaceChildren();
   const routePoints = activeRoute ? routeStations(data.points, activeRoute) : [];
   const lineMatches = routePoints.filter((point) => !query || point.name.includes(query));
-  list.hidden = !query && !activeRoute;
+  const showLine = !!activeRoute && (lineListOpen || !!query);
+  list.hidden = !stationListVisible(query, lineListOpen, !!activeRoute);
   if (list.hidden) return;
 
-  if (activeRoute) {
+  if (showLine) {
     appendSearchGroup(list, `沿線：${routeLabel(activeRoute)}`, lineMatches.length);
     if (lineMatches.length) {
       for (const point of lineMatches) appendSearchResult(list, point, true);
@@ -893,8 +915,9 @@ function showSearch() {
 $('search-form').addEventListener('submit', (event) => { event.preventDefault(); showSearch(); });
 $('station-search').addEventListener('input', showSearch);
 $('station-search').addEventListener('focus', () => {
-  if (!$('station-search').value.trim() && activeRoute) showSearch();
+  if ($('station-search').value.trim() || lineListOpen) showSearch();
 });
+$('line-list-toggle').addEventListener('click', () => setLineListOpen(!lineListOpen));
 setupPrefectureList();
 $('origin-view').addEventListener('click', () => { if (origin) map.setView([origin.lat, origin.lng], 14); });
 $('show-tracks').addEventListener('change', renderTracks);
@@ -909,7 +932,7 @@ $('line-chooser').addEventListener('change', () => {
   renderStations();
   renderLinePanel();
   showSearch();
-  status(`已切換到${routeLabel(route)}；下面列出沿線車站，揀一個做落車站。`);
+  status(`已切換到${routeLabel(route)}。可點地圖揀落車站，或按「完善」沿線揀。`);
 });
 $('destination-line-chooser').addEventListener('change', () => {
   const route = routesAt(picked).find((candidate) => candidate.id === $('destination-line-chooser').value);
@@ -932,7 +955,7 @@ $('pick-origin').addEventListener('click', () => {
   renderLinePanel();
   showSearch();
   status(activeRoute
-    ? `起站已選好；已列出${routeLabel(activeRoute)}沿線 ${routeStations(data.points, activeRoute).length} 個車站，喺下面揀落車站。`
+    ? `起站已選好。可繼續點地圖揀落車站，或按「完善」沿${routeLabel(activeRoute)}揀。`
     : '起站已選好，但找不到這條路線的站序；請直接搜尋或點地圖揀落車站。');
 });
 $('pick-destination').addEventListener('click', () => {
@@ -983,7 +1006,7 @@ $('locate').addEventListener('click', () => {
 
 async function init() {
   if (!window.L) throw new Error('地圖程式未載入，請重新開啟。');
-  const responses = await Promise.all([fetch('../data/lines.json?v=route-map-assets-20261208-c1'), fetch('../data/stations.json?v=route-map-assets-20261208-c1')]);
+  const responses = await Promise.all([fetch('../data/lines.json?v=route-map-assets-20261208-d1'), fetch('../data/stations.json?v=route-map-assets-20261208-d1')]);
   if (responses.some((response) => !response.ok)) throw new Error('車站資料未載入，請重新開啟。');
   const [lines, catalog] = await Promise.all(responses.map((response) => response.json()));
   data = buildMapData(lines, catalog);
@@ -1055,7 +1078,7 @@ async function init() {
     showSearch();
   } else if (activeRoute) {
     showSearch();
-    if (origin) status(`已保留起站「${origin.name}」；下面列出${routeLabel(activeRoute)}沿線車站，揀一個做落車站。`);
+    if (origin) status(`已保留起站「${origin.name}」。可點地圖揀落車站，或按「完善」沿${routeLabel(activeRoute)}揀。`);
     else if (picked) status(`已預選落車站「${picked.name}」；請先選起站，再揀落車站。`);
     else status(`已選擇${routeLabel(activeRoute)}；請先選起站，再揀落車站。`);
   } else status(fixedOriginName ? `已保留起站「${fixedOriginName}」。點選落車站。` : selectionPurpose === 'origin' ? '點選上車站，再按「設為起站」。' : '點選落車站。');
