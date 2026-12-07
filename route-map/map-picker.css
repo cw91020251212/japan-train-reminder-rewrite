@@ -264,3 +264,57 @@ body.map-fullscreen:not(.embedded) .standalone h1 {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+.prefecture-picker { position: relative; flex: 1 1 180px; min-width: 180px; }
+#places #prefecture-toggle {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  font-size: 1.125rem;
+  font-weight: 800;
+  text-align: left;
+  white-space: normal;
+}
+#places .prefecture-list {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: min(48dvh, 360px);
+  overflow: auto;
+  margin: 0;
+  padding: 4px 0;
+  border: 1px solid #b7c6ea;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(36, 52, 92, .18);
+}
+#places .prefecture-list[hidden] { display: none !important; }
+#places .prefecture-list button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid #e4eaf6;
+  border-radius: 0;
+  background: #fff;
+  color: #20384f;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: normal;
+}
+#places .prefecture-list button:hover,
+#places .prefecture-list button:focus-visible { background: #eef3ff; }
+#places #locate {
+  min-height: 52px;
+  padding: 8px 14px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  background: #e9efff;
+  border-color: #c8d2f4;
+  color: #4658aa;
+  white-space: nowrap;
+}
