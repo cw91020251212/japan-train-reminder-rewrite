@@ -17,7 +17,7 @@ let originRoutes = [];
 let activeRoute = null;
 let originRoute = null;
 let pickedRoute = null;
-let geometrySource = params.get('geometry') === 'official' ? 'official' : 'site';
+let geometrySource = params.get('geometry') === 'site' ? 'site' : 'official';
 let regionIndex = null;
 let regionIndexPromise = null;
 const regionCellCache = new Map();
@@ -45,7 +45,7 @@ function updateMapViewControls() {
   const backgroundButton = $('background-toggle');
   if (backgroundButton) {
     const showBackground = geometrySource !== 'official';
-    const label = showBackground ? '切換至純線路圖' : '切換至街道底圖';
+    const label = showBackground ? '切換至純鐵路線圖' : '切換至街道詳圖';
     backgroundButton.setAttribute('aria-label', label);
     backgroundButton.setAttribute('title', label);
     backgroundButton.setAttribute('aria-pressed', String(showBackground));
