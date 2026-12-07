@@ -469,26 +469,27 @@ async function loadRegionCell(index, key) {
 }
 
 const VERIFIED_COMPANY_COLORS = Object.freeze({
-  'ゆりかもめ': '#A63D79', '京成電鉄': '#536B8E', '京浜急行電鉄': '#B83A39',
-  '東京モノレール': '#8C5A00', '東京地下鉄': '#263238', '東京臨海高速鉄道': '#6A4C93',
-  '東京都': '#13795B', '東日本旅客鉄道': '#0B5D89', '東海旅客鉄道': '#8A6417',
-  '首都圏新都市鉄道': '#00717A', '東急電鉄': '#A34A2E', '東武鉄道': '#3D5A80',
-  '西武鉄道': '#4F6F52',
+  'ゆりかもめ': '#268F55', '京成電鉄': '#2876C8', '京浜急行電鉄': '#D13F8B',
+  '東京モノレール': '#078E9C', '東京地下鉄': '#E27424', '東京臨海高速鉄道': '#3B97C4',
+  '東京都': '#D74749', '東日本旅客鉄道': '#7650B5', '東海旅客鉄道': '#A34EAF',
+  '首都圏新都市鉄道': '#B28B08', '東急電鉄': '#D95175', '東武鉄道': '#3971C7',
+  '西武鉄道': '#A85C2A',
 });
 const FALLBACK_COMPANY_COLORS = [
-  '#1f5b91', '#9a4e00', '#286a3b', '#743c78', '#a13230', '#006c74', '#735b00', '#4c596b',
-  '#37479c', '#972d63', '#1e6a63', '#6b4390', '#6e5223', '#43681e', '#a3401c', '#0b696f',
-  '#5f549b', '#7c3450',
+  '#2876C8', '#D74749', '#238B50', '#7650B5', '#E27424', '#078E9C', '#B28B08', '#D13F8B',
+  '#3B879A', '#A34EAF', '#D95175', '#5C8A35', '#C35A2C', '#3971C7', '#1A9277', '#9A6840',
+  '#815DAA', '#B13B69',
 ];
 const COMPANY_LINE_INDEX_CACHE = new Map();
+// Each dash is a short accent; the longer gap remains the continuous company color beneath it.
 const COMPANY_ROUTE_STRIPES = [
-  { color: '#f7f9fb', dashArray: '3 15' },
-  { color: '#e1e7ec', dashArray: '4 23' },
-  { color: '#d94b45', dashArray: '3 15' },
-  { color: '#f1c644', dashArray: '4 23' },
-  { color: '#f1c644', dashArray: '2 18' },
-  { color: '#ffffff', dashArray: '3 15' },
-  { color: '#d94b45', dashArray: '2 18' },
+  { color: '#F0C52D', dashArray: '4 88' },
+  { color: '#D94657', dashArray: '3 76' },
+  { color: '#19A8AA', dashArray: '4 104' },
+  { color: '#F0782B', dashArray: '5 92' },
+  { color: '#7563C7', dashArray: '3 110' },
+  { color: '#E05D93', dashArray: '4 82' },
+  { color: '#3988C8', dashArray: '3 98' },
 ];
 
 function stableCompanyColor(index, company) {
@@ -548,12 +549,30 @@ function regionKeysForBounds(index, bounds) {
 
 function joinTouchingSegments(segments) {
   const paths = [];
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1];
   for (const segment of segments) {
-    const previous = paths.at(-1);
-    const last = previous?.at(-1);
-    const first = segment[0];
-    if (last && first && last[0] === first[0] && last[1] === first[1]) previous.push(...segment.slice(1));
-    else paths.push(segment.slice());
+    if (!Array.isArray(segment) || segment.length < 2) continue;
+    let path = segment.slice();
+    let joined = true;
+    while (joined) {
+      joined = false;
+      for (let index = 0; index < paths.length; index++) {
+        const existing = paths[index];
+        const head = existing[0];
+        const tail = existing.at(-1);
+        const first = path[0];
+        const last = path.at(-1);
+        if (same(tail, first)) path = [...existing, ...path.slice(1)];
+        else if (same(tail, last)) path = [...existing, ...path.slice(0, -1).reverse()];
+        else if (same(head, last)) path = [...path, ...existing.slice(1)];
+        else if (same(head, first)) path = [...path.slice().reverse(), ...existing.slice(1)];
+        else continue;
+        paths.splice(index, 1);
+        joined = true;
+        break;
+      }
+    }
+    paths.push(path);
   }
   return paths;
 }
@@ -611,7 +630,7 @@ async function renderOfficialRegion() {
         const lineWeight = highlighted ? 4.8 : 4.2;
         const sharedStyle = {
           opacity: .98,
-          lineCap: 'square', lineJoin: 'round', smoothFactor: 1,
+          lineCap: 'round', lineJoin: 'round', smoothFactor: 1,
           interactive: false,
         };
         L.polyline(paths, {

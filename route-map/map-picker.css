@@ -109,8 +109,7 @@ body.map-fullscreen .selection {
   height: 6px;
   border: 0;
   border-radius: 4px;
-  background: linear-gradient(90deg, #172c26 0 3px, #263238 3px 7px, #13795b 7px 11px, #0b5d89 11px 15px, #f1c644 15px 19px, #172c26 19px 22px, #a63d79 22px 26px, #d94b45 26px 32px);
-  box-shadow: 0 0 0 1px #172c26;
+  background: linear-gradient(90deg, #7650B5 0 14px, #F0C52D 14px 18px, #7650B5 18px 32px);
 }
 
 .selection #selected-name:empty { display: none; }
