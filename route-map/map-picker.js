@@ -482,13 +482,13 @@ const FALLBACK_COMPANY_COLORS = [
 ];
 const COMPANY_LINE_INDEX_CACHE = new Map();
 const COMPANY_ROUTE_STRIPES = [
-  { color: '#f7f9fb', dashArray: '7 7' },
-  { color: '#e1e7ec', dashArray: '4 10' },
-  { color: '#d94b45', dashArray: '7 7' },
-  { color: '#f1c644', dashArray: '12 5' },
-  { color: '#f1c644', dashArray: '5 12' },
-  { color: '#ffffff', dashArray: '12 5' },
-  { color: '#d94b45', dashArray: '4 10' },
+  { color: '#f7f9fb', dashArray: '3 15' },
+  { color: '#e1e7ec', dashArray: '3 15' },
+  { color: '#d94b45', dashArray: '3 15' },
+  { color: '#f1c644', dashArray: '3 15' },
+  { color: '#f1c644', dashArray: '3 15' },
+  { color: '#ffffff', dashArray: '3 15' },
+  { color: '#d94b45', dashArray: '3 15' },
 ];
 
 function stableCompanyColor(index, company) {
@@ -600,7 +600,7 @@ async function renderOfficialRegion() {
         }).addTo(trackLayer);
         if (stripe) L.polyline(points, {
           ...sharedStyle, color: stripe.color, weight: Math.max(2.8, lineWeight - 1.3),
-          dashArray: stripe.dashArray,
+          dashArray: stripe.dashArray, lineCap: 'butt',
           className: 'verified-track-stripe',
         }).addTo(trackLayer);
         visibleParts++;
