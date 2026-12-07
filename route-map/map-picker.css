@@ -318,3 +318,21 @@ body.map-fullscreen:not(.embedded) .standalone h1 {
   color: #4658aa;
   white-space: nowrap;
 }
+
+#line-list-toggle {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+#search-results {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(100% - 2px);
+  z-index: 8;
+  max-height: min(42dvh, 280px);
+  box-shadow: 0 8px 24px rgba(36, 52, 92, .18);
+}
+#map { min-height: 34dvh; }
