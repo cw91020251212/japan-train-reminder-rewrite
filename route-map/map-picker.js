@@ -483,12 +483,12 @@ const FALLBACK_COMPANY_COLORS = [
 const COMPANY_LINE_INDEX_CACHE = new Map();
 const COMPANY_ROUTE_STRIPES = [
   { color: '#f7f9fb', dashArray: '3 15' },
-  { color: '#e1e7ec', dashArray: '3 15' },
+  { color: '#e1e7ec', dashArray: '4 23' },
   { color: '#d94b45', dashArray: '3 15' },
-  { color: '#f1c644', dashArray: '3 15' },
-  { color: '#f1c644', dashArray: '3 15' },
+  { color: '#f1c644', dashArray: '4 23' },
+  { color: '#f1c644', dashArray: '2 18' },
   { color: '#ffffff', dashArray: '3 15' },
-  { color: '#d94b45', dashArray: '3 15' },
+  { color: '#d94b45', dashArray: '2 18' },
 ];
 
 function stableCompanyColor(index, company) {
