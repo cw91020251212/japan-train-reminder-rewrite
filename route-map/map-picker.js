@@ -367,7 +367,7 @@ function renderStations() {
   markers.length = 0;
   const bounds = map.getBounds().pad(.05);
   const visible = data.points.filter((point) => bounds.contains([point.lat, point.lng])
-    && (pointHasVerifiedGeometry(point) || point.id === picked?.id || point.id === origin?.id));
+    && pointHasVerifiedGeometry(point));
   const zoom = map.getZoom();
   const pinned = visible.filter((point) => point.id === picked?.id || point.id === origin?.id);
   const rest = visible.filter((point) => !pinned.includes(point));
@@ -469,11 +469,11 @@ async function loadRegionCell(index, key) {
 }
 
 const VERIFIED_COMPANY_COLORS = Object.freeze({
-  'ゆりかもめ': '#268F55', '京成電鉄': '#2876C8', '京浜急行電鉄': '#D13F8B',
-  '東京モノレール': '#078E9C', '東京地下鉄': '#E27424', '東京臨海高速鉄道': '#3B97C4',
-  '東京都': '#D74749', '東日本旅客鉄道': '#7650B5', '東海旅客鉄道': '#A34EAF',
-  '首都圏新都市鉄道': '#B28B08', '東急電鉄': '#D95175', '東武鉄道': '#3971C7',
-  '西武鉄道': '#A85C2A',
+  'ゆりかもめ': '#2E9E4B', '京成電鉄': '#2878D5', '京浜急行電鉄': '#D63284',
+  '東京モノレール': '#008F9B', '東京地下鉄': '#F07816', '東京臨海高速鉄道': '#00A0C6',
+  '東京都': '#D43D3D', '東日本旅客鉄道': '#7650B8', '東海旅客鉄道': '#F0CB12',
+  '首都圏新都市鉄道': '#1B8F5A', '東急電鉄': '#E34F76', '東武鉄道': '#4B55C6',
+  '西武鉄道': '#B75A2A',
 });
 const FALLBACK_COMPANY_COLORS = [
   '#2876C8', '#D74749', '#238B50', '#7650B5', '#E27424', '#078E9C', '#B28B08', '#D13F8B',
@@ -481,15 +481,16 @@ const FALLBACK_COMPANY_COLORS = [
   '#815DAA', '#B13B69',
 ];
 const COMPANY_LINE_INDEX_CACHE = new Map();
-// Each dash is a short accent; the longer gap remains the continuous company color beneath it.
+// Round caps add roughly one stroke-width to each tiny dash, yielding a visible 3–5px accent.
+// The gap minus the caps leaves roughly 76–110px of uninterrupted company color.
 const COMPANY_ROUTE_STRIPES = [
-  { color: '#F0C52D', dashArray: '4 88' },
-  { color: '#D94657', dashArray: '3 76' },
-  { color: '#19A8AA', dashArray: '4 104' },
-  { color: '#F0782B', dashArray: '5 92' },
-  { color: '#7563C7', dashArray: '3 110' },
-  { color: '#E05D93', dashArray: '4 82' },
-  { color: '#3988C8', dashArray: '3 98' },
+  { color: '#F0CB12', dashArray: '0.5 96' },
+  { color: '#D63284', dashArray: '0.5 88' },
+  { color: '#00A0C6', dashArray: '0.5 104' },
+  { color: '#F07816', dashArray: '0.5 92' },
+  { color: '#7650B8', dashArray: '0.5 108' },
+  { color: '#2E9E4B', dashArray: '0.5 84' },
+  { color: '#2878D5', dashArray: '0.5 100' },
 ];
 
 function stableCompanyColor(index, company) {
@@ -527,8 +528,50 @@ function stripeForCompanyLine(index, routeId, properties) {
   }
   if (linePositions.size < 2) return null;
   const position = linePositions.get(line);
-  if (position === undefined || position === 0) return null;
-  return COMPANY_ROUTE_STRIPES[(position - 1) % COMPANY_ROUTE_STRIPES.length];
+  if (position === undefined || position === 0 || position % 4 !== 1) return null;
+  let stripeIndex = Math.floor((position - 1) / 4) % COMPANY_ROUTE_STRIPES.length;
+  if (COMPANY_ROUTE_STRIPES[stripeIndex].color.toLowerCase() === stableCompanyColor(index, company).toLowerCase()) {
+    stripeIndex = (stripeIndex + 1) % COMPANY_ROUTE_STRIPES.length;
+  }
+  return COMPANY_ROUTE_STRIPES[stripeIndex];
+}
+
+function stripeOffsetForPath(routeId, path, dashArray) {
+  const period = dashArray.split(/\s+/).map(Number).reduce((sum, value) => sum + value, 0);
+  if (!Number.isFinite(period) || period <= 0 || !path.length) return '0';
+  const first = path[0];
+  const last = path[path.length - 1];
+  const key = `${routeId}:${first[0].toFixed(5)},${first[1].toFixed(5)}:${last[0].toFixed(5)},${last[1].toFixed(5)}`;
+  let hash = 2166136261;
+  for (const char of key) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+  return String((hash >>> 0) % period);
+}
+
+function renderCompanyColorLegend(index, routeIds) {
+  const container = $('company-color-legend');
+  const summary = $('company-color-summary');
+  const details = $('company-color-details');
+  if (!container || !summary || !details) return;
+  const companies = [...new Set([...routeIds].map((id) => String(index.routes[id]?.company ?? '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'ja'));
+  container.replaceChildren();
+  container.setAttribute('role', 'list');
+  for (const company of companies) {
+    const row = document.createElement('span');
+    row.className = 'company-color-key';
+    row.setAttribute('role', 'listitem');
+    const swatch = document.createElement('span');
+    swatch.className = 'company-color-swatch';
+    const color = stableCompanyColor(index, company);
+    swatch.style.backgroundColor = color;
+    if (needsDarkOutline(color)) swatch.style.outline = '1px solid #172c26';
+    const label = document.createElement('span');
+    label.textContent = company;
+    row.append(swatch, label);
+    container.append(row);
+  }
+  details.hidden = companies.length === 0;
+  summary.textContent = companies.length ? `本區 ${companies.length} 家公司固定主色` : '本區公司主色';
 }
 
 function regionKeysForBounds(index, bounds) {
@@ -633,7 +676,7 @@ async function renderOfficialRegion() {
           lineCap: 'round', lineJoin: 'round', smoothFactor: 1,
           interactive: false,
         };
-        L.polyline(paths, {
+        if (geometrySource !== 'official') L.polyline(paths, {
           ...sharedStyle, color: '#fff', weight: lineWeight + 4.4,
           className: 'verified-track-halo',
         }).addTo(trackLayer);
@@ -645,21 +688,30 @@ async function renderOfficialRegion() {
           ...sharedStyle, color: companyColor, weight: lineWeight,
           className: 'verified-track-company',
         }).addTo(trackLayer);
-        if (stripe) L.polyline(paths, {
-          ...sharedStyle, color: stripe.color, weight: Math.max(2.8, lineWeight - 1.3),
-          dashArray: stripe.dashArray, lineCap: 'butt',
-          className: 'verified-track-stripe',
-        }).addTo(trackLayer);
+        if (stripe) {
+          for (const path of paths) {
+            if (path.length < 2) continue;
+            L.polyline(path, {
+              ...sharedStyle, color: stripe.color, weight: Math.max(3.4, lineWeight - 0.7),
+              dashArray: stripe.dashArray,
+              dashOffset: stripeOffsetForPath(routeId, path, stripe.dashArray),
+              lineCap: 'round', className: 'verified-track-stripe',
+            }).addTo(trackLayer);
+          }
+        }
         visibleParts += visibleComponents.length;
         routeIsVisible = true;
       }
       if (routeIsVisible) visibleRoutes.add(routeId);
     }
+    renderCompanyColorLegend(index, visibleRoutes);
     for (const key of regionCellCache.keys()) if (!keys.includes(key)) regionCellCache.delete(key);
     const verifiedCount = visibleRoutes.size;
     const selectedRoute = activeRoute ? index.routes[activeRoute.id] : null;
     const selectedPoint = picked || origin;
-    let note = verifiedCount ? `本區已核實線路 ${verifiedCount} 條。` : '本區暫無已核實線路。';
+    let note = verifiedCount
+      ? `本區有已核實線形 ${verifiedCount} 條；部分線路未顯示（包括山手線），原始軌段缺口保留，不用直線補接。`
+      : '本區暫無已核實線路。';
     if (activeRoute && selectedRoute?.confidence !== 'verified') note = `${routeLabel(activeRoute)}：暫無已核實線形。`;
     else if (selectedPoint && !routesAt(selectedPoint).some((route) => index.routes[route.id]?.confidence === 'verified')) {
       note = `${selectedPoint.name}：暫無已核實線形。`;
@@ -857,7 +909,16 @@ async function init() {
   if (!data.points.length) throw new Error('沒有可顯示的車站座標。');
   cityAnchors = ['東京','横浜','大阪','京都','名古屋','札幌','博多','広島','福山','徳島','高松','仙台','金沢','長野','新潟','岡山','松山','鹿児島中央','那覇'].map((name) => findMapPoint(data.points, name)).filter(Boolean);
   const defaultPoint = findMapPoint(data.points, '東京') || data.points[0];
-  map = L.map('map', { preferCanvas: true, minZoom: 4, maxZoom: 18 }).setView([defaultPoint.lat, defaultPoint.lng], 13);
+  // Leaflet's Canvas renderer sets dash lengths but ignores dashOffset; apply it around each stroke.
+  const OffsetCanvas = L.Canvas.extend({
+    _fillStroke(ctx, layer) {
+      const previousOffset = ctx.lineDashOffset;
+      ctx.lineDashOffset = Number(layer.options.dashOffset) || 0;
+      try { L.Canvas.prototype._fillStroke.call(this, ctx, layer); }
+      finally { ctx.lineDashOffset = previousOffset; }
+    },
+  });
+  map = L.map('map', { preferCanvas: true, renderer: new OffsetCanvas(), minZoom: 4, maxZoom: 18 }).setView([defaultPoint.lat, defaultPoint.lng], 13);
   addMapViewControls();
   trackLayer = L.layerGroup().addTo(map);
   markerLayer = L.layerGroup().addTo(map);

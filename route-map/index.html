@@ -27,9 +27,9 @@
   <meta name="twitter:description" content="查看日本车站与真实铁路线路，分享当前地图视角。">
   <meta name="twitter:image" content="https://cw91020251212.github.io/japan-train-reminder-rewrite/route-map/social-preview-rail-icon-v5.png">
   <link rel="stylesheet" href="../leaflet/leaflet.css">
-  <link rel="stylesheet" href="./map-picker.css?v=ui-20261207-long-primary-colors-2">
+  <link rel="stylesheet" href="./map-picker.css?v=tokyo-colors-20261207-3">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=ui-20261207-long-primary-colors-2" type="module"></script>
+  <script src="./map-picker.js?v=tokyo-colors-20261207-3" type="module"></script>
 </head>
 <body>
   <header class="tools">
@@ -55,7 +55,11 @@
       </select>
       <p id="geometry-note" role="status" aria-live="polite">已核實線路會按地圖範圍顯示。</p>
       <div id="geometry-legend" class="geometry-legend" hidden aria-label="線路圖例">
-        <div><span class="legend-sample verified" aria-hidden="true"></span><strong>公司主色長段為主；短間色偶爾點綴</strong></div>
+        <div><span class="legend-sample verified" aria-hidden="true"></span><strong>主色長段為主；約 3–5px 短間色只點綴少數路線</strong></div>
+        <details id="company-color-details" class="company-color-details" hidden>
+          <summary id="company-color-summary">本區公司固定主色</summary>
+          <div id="company-color-legend" class="company-color-legend" aria-label="本區各公司線路主色"></div>
+        </details>
       </div>
     </section>
     <div id="search-results" aria-label="站名搜尋結果" hidden></div>

@@ -103,14 +103,21 @@ body.map-fullscreen .selection {
 .geometry-legend > div { display: flex; align-items: center; gap: 7px; min-height: 16px; }
 .geometry-legend strong { font-size: 11px; font-weight: 650; }
 .geometry-legend small { color: #5b6870; font-size: 10px; }
-.legend-sample { display: inline-block; width: 32px; height: 0; flex: none; border-top-width: 4px; border-top-color: #175c9a; border-top-style: solid; }
+.legend-sample { display: inline-block; width: 166px; height: 0; flex: none; border-top-width: 4px; border-top-color: #0072b2; border-top-style: solid; }
 .legend-sample.candidate { border-top-color: #a75e2a; border-top-style: dashed; border-top-width: 3px; }
 .legend-sample.verified {
-  height: 6px;
+  height: 7px;
   border: 0;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #7650B5 0 14px, #F0C52D 14px 18px, #7650B5 18px 32px);
+  border-radius: 5px;
+  background: linear-gradient(90deg, #0072b2 0 80px, #f0cb12 80px 84px, #0072b2 84px 166px);
 }
+.company-color-details { margin-top: 2px; color: #334e59; font-size: 10px; }
+.company-color-details[hidden] { display: none; }
+.company-color-details summary { width: fit-content; cursor: pointer; color: #405a73; font-weight: 650; }
+.company-color-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 9px; max-height: 100px; overflow: auto; margin-top: 4px; padding: 2px 0; }
+.company-color-key { display: flex; align-items: center; gap: 5px; min-width: 0; color: #334e59; font-size: 10px; line-height: 1.2; }
+.company-color-key > span:last-child { overflow-wrap: anywhere; }
+.company-color-swatch { width: 18px; height: 5px; flex: none; border-radius: 4px; }
 
 .selection #selected-name:empty { display: none; }
 .leaflet-bar.map-view-controls {
@@ -180,7 +187,7 @@ button { background: #fff; color: #2b4564; border-color: #c3d1ee; }
 #places button:nth-child(6) { background: #ffede7; border-color: #f1c9bd; color: #a34f3f; }
 #places button:nth-child(8) { background: #e9efff; border-color: #c8d2f4; color: #4658aa; }
 #places button:hover { box-shadow: 0 2px 7px rgba(54, 73, 125, .13); }
-#geometry-controls {
+.geometry-controls {
   background: linear-gradient(115deg, #edf2ff, #f5efff);
   border-color: #cbd3f2;
 }
