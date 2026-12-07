@@ -468,6 +468,57 @@ async function loadRegionCell(index, key) {
   return regionCellLoads.get(key);
 }
 
+const VERIFIED_COMPANY_COLORS = Object.freeze({
+  'ゆりかもめ': '#A63D79', '京成電鉄': '#536B8E', '京浜急行電鉄': '#B83A39',
+  '東京モノレール': '#8C5A00', '東京地下鉄': '#263238', '東京臨海高速鉄道': '#6A4C93',
+  '東京都': '#13795B', '東日本旅客鉄道': '#0B5D89', '東海旅客鉄道': '#8A6417',
+  '首都圏新都市鉄道': '#00717A', '東急電鉄': '#A34A2E', '東武鉄道': '#3D5A80',
+  '西武鉄道': '#4F6F52',
+});
+const FALLBACK_COMPANY_COLORS = [
+  '#1f5b91', '#9a4e00', '#286a3b', '#743c78', '#a13230', '#006c74', '#735b00', '#4c596b',
+  '#37479c', '#972d63', '#1e6a63', '#6b4390', '#6e5223', '#43681e', '#a3401c', '#0b696f',
+  '#5f549b', '#7c3450',
+];
+const COMPANY_LINE_INDEX_CACHE = new Map();
+const COMPANY_ROUTE_STRIPES = [
+  { color: '#f7f9fb', dashArray: '7 7' },
+  { color: '#e1e7ec', dashArray: '4 10' },
+  { color: '#d94b45', dashArray: '7 7' },
+  { color: '#f1c644', dashArray: '12 5' },
+  { color: '#f1c644', dashArray: '5 12' },
+  { color: '#ffffff', dashArray: '12 5' },
+  { color: '#d94b45', dashArray: '4 10' },
+];
+
+function stableCompanyColor(index, company) {
+  const name = String(company ?? '').trim() || '未分類路線';
+  if (Object.hasOwn(VERIFIED_COMPANY_COLORS, name)) return VERIFIED_COMPANY_COLORS[name];
+  let hash = 2166136261;
+  for (const char of name) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+  return FALLBACK_COMPANY_COLORS[(hash >>> 0) % FALLBACK_COMPANY_COLORS.length];
+}
+
+function stripeForCompanyLine(index, routeId, properties) {
+  const company = String(properties?.company ?? '').trim();
+  const line = String(properties?.line ?? index.routes[routeId]?.line ?? '').trim();
+  if (!company || !line) return null;
+  let linePositions = COMPANY_LINE_INDEX_CACHE.get(company);
+  if (!linePositions) {
+    const lines = [...new Set(Object.values(index.routes)
+      .filter((route) => route.company === company)
+      .map((route) => String(route.line ?? '').trim())
+      .filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'ja'));
+    linePositions = new Map(lines.map((name, position) => [name, position]));
+    COMPANY_LINE_INDEX_CACHE.set(company, linePositions);
+  }
+  if (linePositions.size < 2) return null;
+  const position = linePositions.get(line);
+  if (position === undefined || position === 0) return null;
+  return COMPANY_ROUTE_STRIPES[(position - 1) % COMPANY_ROUTE_STRIPES.length];
+}
+
 function regionKeysForBounds(index, bounds) {
   const lngStep = Number(index.grid.longitudeDegrees);
   const latStep = Number(index.grid.latitudeDegrees);
@@ -527,13 +578,30 @@ async function renderOfficialRegion() {
         const layerBounds = L.latLngBounds(points);
         if (!visibleBounds.intersects(layerBounds)) continue;
         const highlighted = [originRoute?.id, activeRoute?.id, pickedRoute?.id].includes(routeId);
-        L.polyline(points, {
-          color: '#175c9a',
-          weight: highlighted ? 5 : 4,
-          opacity: .95,
+        const companyColor = stableCompanyColor(index, item.properties.company);
+        const stripe = stripeForCompanyLine(index, routeId, item.properties);
+        const lineWeight = highlighted ? 4.8 : 4.2;
+        const sharedStyle = {
+          opacity: .98,
           lineCap: 'round', lineJoin: 'round', smoothFactor: 1,
           interactive: false,
-          className: 'official-track verified',
+        };
+        L.polyline(points, {
+          ...sharedStyle, color: '#fff', weight: lineWeight + 4.4,
+          className: 'verified-track-halo',
+        }).addTo(trackLayer);
+        L.polyline(points, {
+          ...sharedStyle, color: '#172c26', weight: lineWeight + 2,
+          className: 'verified-track-outline',
+        }).addTo(trackLayer);
+        L.polyline(points, {
+          ...sharedStyle, color: companyColor, weight: lineWeight,
+          className: 'verified-track-company',
+        }).addTo(trackLayer);
+        if (stripe) L.polyline(points, {
+          ...sharedStyle, color: stripe.color, weight: Math.max(2.8, lineWeight - 1.3),
+          dashArray: stripe.dashArray,
+          className: 'verified-track-stripe',
         }).addTo(trackLayer);
         visibleParts++;
         routeIsVisible = true;

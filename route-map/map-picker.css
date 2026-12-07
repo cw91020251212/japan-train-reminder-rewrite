@@ -105,6 +105,13 @@ body.map-fullscreen .selection {
 .geometry-legend small { color: #5b6870; font-size: 10px; }
 .legend-sample { display: inline-block; width: 32px; height: 0; flex: none; border-top-width: 4px; border-top-color: #175c9a; border-top-style: solid; }
 .legend-sample.candidate { border-top-color: #a75e2a; border-top-style: dashed; border-top-width: 3px; }
+.legend-sample.verified {
+  height: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #172c26 0 3px, #263238 3px 7px, #13795b 7px 11px, #0b5d89 11px 15px, #f1c644 15px 19px, #172c26 19px 22px, #a63d79 22px 26px, #d94b45 26px 32px);
+  box-shadow: 0 0 0 1px #172c26;
+}
 
 .selection #selected-name:empty { display: none; }
 .leaflet-bar.map-view-controls {
