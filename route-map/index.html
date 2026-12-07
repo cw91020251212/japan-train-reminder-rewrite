@@ -27,9 +27,9 @@
   <meta name="twitter:description" content="查看日本車站與真實鐵路線，分享目前地圖視角。">
   <meta name="twitter:image" content="https://cw91020251212.github.io/japan-train-reminder-rewrite/route-map/social-preview-rail-icon-v5.png">
   <link rel="stylesheet" href="../leaflet/leaflet.css">
-  <link rel="stylesheet" href="./map-picker.css?v=route-map-assets-20261208-b1">
+  <link rel="stylesheet" href="./map-picker.css?v=route-map-assets-20261208-c1">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=route-map-assets-20261208-b1" type="module"></script>
+  <script src="./map-picker.js?v=route-map-assets-20261208-c1" type="module"></script>
 </head>
 <body>
   <header class="tools">
@@ -56,8 +56,11 @@
       <p id="geometry-note" role="status" aria-live="polite" hidden></p>
     </section>
     <div id="search-results" aria-label="站名搜尋結果" hidden></div>
-    <nav id="places" aria-label="移到城市">
-      <button type="button" data-city="東京">東京</button><button type="button" data-city="大阪">大阪</button><button type="button" data-city="京都">京都</button><button type="button" data-city="名古屋">名古屋</button><button type="button" data-city="札幌">札幌</button><button type="button" data-city="博多">福岡</button>
+    <nav id="places" aria-label="移到都道府縣或目前位置">
+      <div class="prefecture-picker">
+        <button type="button" id="prefecture-toggle" aria-expanded="false" aria-controls="prefecture-list">都道府縣</button>
+        <div id="prefecture-list" class="prefecture-list" role="listbox" aria-label="四十七都道府縣，由北至南" hidden></div>
+      </div>
       <button type="button" id="origin-view" hidden>起站附近</button><button type="button" id="locate">我的位置</button>
     </nav>
     <p id="map-status" role="status" aria-live="polite">正在載入車站…</p>

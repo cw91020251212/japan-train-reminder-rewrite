@@ -1,5 +1,6 @@
 import { buildMapData, searchMapPoints, findMapPoint, distanceMeters, routeStations } from './map-data.js';
-import { assignCompanyColors } from './map-presentation.mjs?v=route-map-assets-20261208-b1';
+import { assignCompanyColors } from './map-presentation.mjs?v=route-map-assets-20261208-c1';
+import { PREFECTURES, prefectureAt } from './prefectures.mjs?v=route-map-assets-20261208-c1';
 
 const params = new URLSearchParams(location.search);
 const selectionPurpose = params.get('select') === 'origin' ? 'origin' : 'destination';
@@ -20,6 +21,7 @@ const markers = [];
 let trackLayer, markerLayer;
 let locating = false;
 let cityAnchors = [];
+let stationsByPrefecture = new Map();
 let originRoutes = [];
 let activeRoute = null;
 let originRoute = null;
@@ -191,7 +193,60 @@ window.addEventListener('message', (event) => {
   applyMapFullscreen(event.data.on === true);
 });
 
+function closePrefectureList() {
+  const list = $('prefecture-list');
+  const toggle = $('prefecture-toggle');
+  if (!list || !toggle) return;
+  list.hidden = true;
+  toggle.setAttribute('aria-expanded', 'false');
+}
+
+function showPrefecture(prefecture) {
+  const points = stationsByPrefecture.get(prefecture.name) || [];
+  $('search-results').hidden = true;
+  closePrefectureList();
+  if (!map || !data) {
+    status('正在載入車站…');
+    return;
+  }
+  if (!points.length) {
+    status(`${prefecture.name}暫時沒有車站。`);
+    return;
+  }
+  map.fitBounds(L.latLngBounds(points.map((point) => [point.lat, point.lng])).pad(0.15), { maxZoom: 11 });
+  status(`已移到${prefecture.name}。`);
+  $('prefecture-toggle').textContent = `都道府縣 · ${prefecture.name}`;
+}
+
+function setupPrefectureList() {
+  const list = $('prefecture-list');
+  const toggle = $('prefecture-toggle');
+  if (!list || !toggle || list.childElementCount) return;
+  for (const prefecture of PREFECTURES) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'option');
+    button.textContent = prefecture.name;
+    button.addEventListener('click', () => showPrefecture(prefecture));
+    list.append(button);
+  }
+  toggle.addEventListener('click', () => {
+    const open = list.hidden;
+    list.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.prefecture-picker')) closePrefectureList();
+  });
+}
+
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('prefecture-list')?.hidden) {
+    event.preventDefault();
+    event.stopPropagation();
+    closePrefectureList();
+    return;
+  }
   if (event.key === 'Escape' && document.body.classList.contains('map-fullscreen')) {
     event.preventDefault();
     applyMapFullscreen(false);
@@ -442,7 +497,7 @@ function renderTracks() {
 
 async function ensureRegionIndex() {
   if (regionIndex) return regionIndex;
-  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=route-map-assets-20261208-b1')
+  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=route-map-assets-20261208-c1')
     .then((response) => { if (!response.ok) throw new Error(`region index HTTP ${response.status}`); return response.json(); })
     .then((index) => {
       if (index.schemaVersion !== 1 || !index.grid || !index.cells || !index.routes) throw new Error('invalid region index');
@@ -458,7 +513,7 @@ async function loadRegionCell(index, key) {
   if (!regionCellLoads.has(key)) regionCellLoads.set(key, (async () => {
     const cell = index.cells[key];
     if (!cell?.path) throw new Error(`missing regional cell ${key}`);
-    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=route-map-assets-20261208-b1`);
+    const response = await fetch(`../data/official-geometry-region/${cell.path}?v=route-map-assets-20261208-c1`);
     if (!response.ok) throw new Error(`regional cell HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error(`invalid regional cell ${key}`);
@@ -493,7 +548,7 @@ async function loadExternalGeometry(index, routeId) {
   const key = `${routeId}:${assetPath}`;
   if (externalGeometryCache.has(key)) return externalGeometryCache.get(key);
   if (!externalGeometryLoads.has(key)) externalGeometryLoads.set(key, (async () => {
-    const response = await fetch(`../data/${assetPath}?v=route-map-assets-20261208-b1`);
+    const response = await fetch(`../data/${assetPath}?v=route-map-assets-20261208-c1`);
     if (!response.ok) throw new Error(`external geometry HTTP ${response.status}`);
     const collection = await response.json();
     if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)
@@ -830,7 +885,7 @@ function showSearch() {
     if (!activeRoute && !others.length) {
       const note = document.createElement('p');
       note.className = 'note';
-      note.textContent = '沒有找到這個站；可拖動地圖或換城市。';
+      note.textContent = '沒有找到這個站；可拖動地圖或換都道府縣。';
       list.append(note);
     }
   }
@@ -840,16 +895,7 @@ $('station-search').addEventListener('input', showSearch);
 $('station-search').addEventListener('focus', () => {
   if (!$('station-search').value.trim() && activeRoute) showSearch();
 });
-$('places').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-city]');
-  if (!data || !button) return;
-  const point = findMapPoint(data.points, button.dataset.city);
-  if (point) {
-    $('search-results').hidden = true;
-    map.setView([point.lat, point.lng], 13);
-    status(`已移到${button.dataset.city}。`);
-  }
-});
+setupPrefectureList();
 $('origin-view').addEventListener('click', () => { if (origin) map.setView([origin.lat, origin.lng], 14); });
 $('show-tracks').addEventListener('change', renderTracks);
 $('line-chooser').addEventListener('change', () => {
@@ -919,7 +965,7 @@ $('geometry-source').addEventListener('change', (event) => {
 
 $('locate').addEventListener('click', () => {
   if (!map || locating) return;
-  if (!navigator.geolocation) { status('這個瀏覽器不能定位；可按城市或拖動地圖。'); return; }
+  if (!navigator.geolocation) { status('這個瀏覽器不能定位；可選都道府縣或拖動地圖。'); return; }
   locating = true;
   $('locate').disabled = true;
   status('正在找你的位置…');
@@ -931,17 +977,22 @@ $('locate').addEventListener('click', () => {
   }, () => {
     locating = false;
     $('locate').disabled = false;
-    status('未能定位；可按城市、找站名或拖動地圖。');
+    status('未能定位；可選都道府縣、找站名或拖動地圖。');
   }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
 });
 
 async function init() {
   if (!window.L) throw new Error('地圖程式未載入，請重新開啟。');
-  const responses = await Promise.all([fetch('../data/lines.json?v=route-map-assets-20261208-b1'), fetch('../data/stations.json?v=route-map-assets-20261208-b1')]);
+  const responses = await Promise.all([fetch('../data/lines.json?v=route-map-assets-20261208-c1'), fetch('../data/stations.json?v=route-map-assets-20261208-c1')]);
   if (responses.some((response) => !response.ok)) throw new Error('車站資料未載入，請重新開啟。');
   const [lines, catalog] = await Promise.all(responses.map((response) => response.json()));
   data = buildMapData(lines, catalog);
   if (!data.points.length) throw new Error('沒有可顯示的車站座標。');
+  stationsByPrefecture = new Map(PREFECTURES.map((item) => [item.name, []]));
+  for (const point of data.points) {
+    const prefecture = prefectureAt(point.lat, point.lng);
+    if (prefecture) stationsByPrefecture.get(prefecture.name).push(point);
+  }
   cityAnchors = ['東京','横浜','大阪','京都','名古屋','札幌','博多','広島','福山','徳島','高松','仙台','金沢','長野','新潟','岡山','松山','鹿児島中央','那覇'].map((name) => findMapPoint(data.points, name)).filter(Boolean);
   const defaultPoint = findMapPoint(data.points, '東京') || data.points[0];
   // Leaflet's Canvas renderer sets dash lengths but ignores dashOffset; apply it around each stroke.
@@ -993,7 +1044,7 @@ async function init() {
   $('geometry-source').value = geometrySource;
   syncGeometryBackground();
   map.on('moveend', () => { renderTracks(); renderStations(); });
-  map.on('click', () => { $('search-results').hidden = true; });
+  map.on('click', () => { $('search-results').hidden = true; closePrefectureList(); });
   updateSelection();
   renderTracks();
   renderStations();
