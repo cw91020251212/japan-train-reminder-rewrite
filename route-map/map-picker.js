@@ -23,6 +23,8 @@ let regionIndex = null;
 let regionIndexPromise = null;
 const regionCellCache = new Map();
 const regionCellLoads = new Map();
+const externalGeometryCache = new Map();
+const externalGeometryLoads = new Map();
 let regionRenderSerial = 0;
 let baseTiles;
 
@@ -435,7 +437,7 @@ function renderTracks() {
 
 async function ensureRegionIndex() {
   if (regionIndex) return regionIndex;
-  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=japan-fixes-20261207-4')
+  if (!regionIndexPromise) regionIndexPromise = fetch('../data/official-geometry-region/index.json?v=yamanote-osm-20261207-1')
     .then((response) => { if (!response.ok) throw new Error(`region index HTTP ${response.status}`); return response.json(); })
     .then((index) => {
       if (index.schemaVersion !== 1 || !index.grid || !index.cells || !index.routes) throw new Error('invalid region index');
@@ -467,6 +469,51 @@ async function loadRegionCell(index, key) {
     return collection;
   })().catch((error) => { regionCellLoads.delete(key); throw error; }).finally(() => regionCellLoads.delete(key)));
   return regionCellLoads.get(key);
+}
+
+function bboxIntersectsBounds(bounds, bbox) {
+  if (!Array.isArray(bbox) || bbox.length !== 4 || !bbox.every(Number.isFinite)) return false;
+  const [west, south, east, north] = bbox;
+  return west <= bounds.getEast() && east >= bounds.getWest()
+    && south <= bounds.getNorth() && north >= bounds.getSouth();
+}
+
+async function loadExternalGeometry(index, routeId) {
+  const metadata = index.routes[routeId];
+  if (!metadata?.geometryAsset) throw new Error(`missing external geometry asset for ${routeId}`);
+  const assetPath = metadata.geometryAsset;
+  if (!assetPath.startsWith('osm-derived/') || assetPath.includes('..') || assetPath.startsWith('/')) {
+    throw new Error(`invalid external geometry asset path for ${routeId}`);
+  }
+  const key = `${routeId}:${assetPath}`;
+  if (externalGeometryCache.has(key)) return externalGeometryCache.get(key);
+  if (!externalGeometryLoads.has(key)) externalGeometryLoads.set(key, (async () => {
+    const response = await fetch(`../data/${assetPath}?v=yamanote-osm-20261207-1`);
+    if (!response.ok) throw new Error(`external geometry HTTP ${response.status}`);
+    const collection = await response.json();
+    if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)
+      || collection.license !== metadata.license || collection.licenseUrl !== metadata.licenseUrl
+      || collection.attribution !== metadata.attribution) throw new Error(`invalid external geometry metadata for ${routeId}`);
+    const features = collection.features.filter((feature) => feature.id === routeId);
+    if (features.length !== 1) throw new Error(`external geometry route identity mismatch for ${routeId}`);
+    const feature = features[0];
+    const coordinates = feature.geometry?.coordinates;
+    if (feature.properties?.routeId !== routeId || feature.properties?.confidence !== 'verified'
+      || feature.properties?.geometrySource !== metadata.geometrySource
+      || feature.properties?.sourceUrl !== metadata.sourceUrl
+      || feature.properties?.relationVersion !== metadata.sourceRelationVersion
+      || feature.properties?.license !== metadata.license
+      || feature.properties?.licenseUrl !== metadata.licenseUrl
+      || feature.geometry?.type !== 'MultiLineString' || !Array.isArray(coordinates)
+      || !coordinates.every((part) => Array.isArray(part) && part.length >= 2 && part.every((point) =>
+        Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1])
+        && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90))) {
+      throw new Error(`invalid external geometry feature for ${routeId}`);
+    }
+    externalGeometryCache.set(key, collection);
+    return collection;
+  })().catch((error) => { externalGeometryLoads.delete(key); throw error; }).finally(() => externalGeometryLoads.delete(key)));
+  return externalGeometryLoads.get(key);
 }
 
 const COMPANY_LINE_INDEX_CACHE = new Map();
@@ -616,9 +663,17 @@ async function renderOfficialRegion() {
       $('geometry-note').textContent = '請放大地圖載入線路。';
       return;
     }
-    const collections = await Promise.all(keys.map((key) => loadRegionCell(index, key)));
-    if (serial !== regionRenderSerial) return;
     const visibleBounds = map.getBounds().pad(.2);
+    const externalRouteIds = Object.entries(index.routes)
+      .filter(([, route]) => route.confidence === 'verified' && route.geometryAsset
+        && bboxIntersectsBounds(visibleBounds, route.geometryBounds))
+      .map(([routeId]) => routeId);
+    const [regionalCollections, externalCollections] = await Promise.all([
+      Promise.all(keys.map((key) => loadRegionCell(index, key))),
+      Promise.all(externalRouteIds.map((routeId) => loadExternalGeometry(index, routeId))),
+    ]);
+    if (serial !== regionRenderSerial) return;
+    const collections = [...regionalCollections, ...externalCollections];
     const byRoute = new Map();
     for (const collection of collections) for (const feature of collection.features) {
       if (feature.properties?.confidence !== 'verified') continue;
@@ -662,7 +717,8 @@ async function renderOfficialRegion() {
         const lineWeight = highlighted ? 4.8 : 4.2;
         const sharedStyle = {
           opacity: .98,
-          lineCap: 'round', lineJoin: 'round', smoothFactor: 1,
+          lineCap: 'round', lineJoin: 'round',
+          smoothFactor: item.properties.geometrySource === 'OpenStreetMap' ? 0 : 1,
           interactive: false,
         };
         if (geometrySource !== 'official') L.polyline(paths, {
@@ -916,9 +972,10 @@ async function init() {
   trackLayer = L.layerGroup().addTo(map);
   markerLayer = L.layerGroup().addTo(map);
   baseTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+    attribution: '',
     maxZoom: 19, updateWhenIdle: true, keepBuffer: 1,
   });
+  map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · 山手線軌道 <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>');
   if (geometrySource !== 'official') baseTiles.addTo(map);
   let tileWarningShown = false;
   baseTiles.on('tileerror', () => {
