@@ -11,20 +11,35 @@ const cityCompanies = {
   福岡: ['九州旅客鉄道', '福岡市', '西日本旅客鉄道', '西日本鉄道'],
 };
 
-test('city legend colors are unique and deterministic', () => {
+test('a company keeps the same color when the visible set changes', () => {
+  const all = [...new Set(Object.values(cityCompanies).flat())];
+  const together = assignCompanyColors(all);
+  for (const name of all) {
+    assert.equal(assignCompanyColors([name]).get(name), together.get(name), name);
+  }
   for (const companies of Object.values(cityCompanies)) {
-    const first = assignCompanyColors(companies);
+    const subset = assignCompanyColors(companies);
     const reversed = assignCompanyColors([...companies].reverse());
-    assert.equal(new Set(first.values()).size, companies.length);
-    assert.deepEqual([...first], [...reversed]);
+    for (const name of companies) {
+      assert.equal(subset.get(name), together.get(name), name);
+      assert.equal(reversed.get(name), subset.get(name), name);
+    }
+    const withoutFirst = assignCompanyColors(companies.slice(1));
+    for (const name of companies.slice(1)) {
+      assert.equal(withoutFirst.get(name), together.get(name), name);
+    }
   }
 });
 
-test('existing company colors are retained unless a viewport collision needs resolution', () => {
-  assert.equal(assignCompanyColors(['東日本旅客鉄道']).get('東日本旅客鉄道'), '#7650B8');
-  const tokyo = assignCompanyColors(['京成電鉄', '京王電鉄', '北総鉄道', '東急電鉄']);
-  assert.notEqual(tokyo.get('京成電鉄'), tokyo.get('京王電鉄'));
-  assert.notEqual(tokyo.get('北総鉄道'), tokyo.get('東急電鉄'));
+test('preferred company colors stay fixed inside a crowded city', () => {
+  const tokyo = assignCompanyColors(cityCompanies['東京']);
+  assert.equal(tokyo.get('東日本旅客鉄道'), '#7650B8');
+  assert.equal(tokyo.get('東京地下鉄'), '#F07816');
+  assert.equal(tokyo.get('京成電鉄'), '#2878D5');
+  assert.equal(tokyo.get('東急電鉄'), '#E34F76');
+  assert.equal(tokyo.get('東海旅客鉄道'), '#F0CB12');
+  assert.equal(tokyo.get('首都圏新都市鉄道'), '#1B8F5A');
+  assert.equal(assignCompanyColors(['東京地下鉄']).get('東京地下鉄'), tokyo.get('東京地下鉄'));
 });
 
 test('missing-route notices include only unverified routes with a station in the viewport', () => {
