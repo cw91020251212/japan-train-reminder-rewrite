@@ -20,7 +20,7 @@ button, select, input { min-height: 46px; }
 .skip-link { position: absolute; left: 1rem; top: -5rem; z-index: 10; padding: .7rem 1rem; background: #fff; border-radius: .7rem; }
 .skip-link:focus { top: 1rem; }
 .site-header { padding: 1.1rem 1rem 1.6rem; background: #183b34; color: #fff; }
-.back-link { display: inline-flex; align-items: center; min-height: 42px; color: #d6f1e6; font-weight: 700; text-decoration: none; }
+.back-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #d6f1e6; border-radius: 12px; background: #ffffff18; color: #d6f1e6; font-weight: 800; text-decoration: none; }
 .eyebrow { margin: 1rem 0 .35rem; color: #a7d4c2; font-size: .72rem; font-weight: 800; letter-spacing: .15em; }
 h1 { max-width: 760px; margin: 0; font-size: clamp(1.8rem, 7vw, 3.1rem); letter-spacing: -.045em; line-height: 1.15; }
 .intro { max-width: 700px; margin: .75rem 0 0; color: #d6e7df; font-size: .95rem; }

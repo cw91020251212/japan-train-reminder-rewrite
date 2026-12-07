@@ -3,6 +3,7 @@
   if (!frame) return;
 
   const embedded = window.parent !== window;
+  if (!embedded) document.body.classList.add('has-back');
   const params = new URLSearchParams(location.search);
   if (!params.has('select')) params.set('select', 'destination');
   params.set('geometry', params.get('geometry') === 'site' ? 'site' : 'official');
