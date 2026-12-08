@@ -7,6 +7,7 @@ const params = new URLSearchParams(location.search);
 const selectionPurpose = params.get('select') === 'origin' ? 'origin' : 'destination';
 const embedded = window.parent !== window;
 document.body.classList.toggle('embedded', embedded);
+document.body.classList.toggle('wrapper-back', embedded && params.get('wrapperBack') === '1');
 const $ = (id) => document.getElementById(id);
 const status = (text) => { $('map-status').textContent = text; };
 function setGeometryNote(text) {
@@ -42,7 +43,7 @@ const mapControlIcons = {
   expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>',
   collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/></svg>',
   layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>',
-  share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>',
+  locate: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>',
 };
 
 function updateMapViewControls() {
@@ -145,42 +146,23 @@ function syncGeometryBackground() {
 
 function addMapViewControls() {
   const MapViewControl = L.Control.extend({
-    options: { position: 'topleft' },
+    options: { position: 'bottomright' },
     onAdd() {
       const container = L.DomUtil.create('div', 'leaflet-bar map-view-controls');
       const fullscreenButton = L.DomUtil.create('button', 'map-view-button', container);
-      fullscreenButton.type = 'button';
-      fullscreenButton.id = 'fullscreen-toggle';
-      const backgroundButton = L.DomUtil.create('button', 'map-view-button', container);
-      backgroundButton.type = 'button';
-      backgroundButton.id = 'background-toggle';
-      backgroundButton.innerHTML = mapControlIcons.layers;
-      const shareButton = L.DomUtil.create('button', 'map-view-button', container);
-      shareButton.type = 'button';
-      shareButton.id = 'share-map';
-      shareButton.innerHTML = mapControlIcons.share;
-
-      L.DomEvent.disableClickPropagation(container);
-      L.DomEvent.disableScrollPropagation(container);
+      fullscreenButton.type = 'button'; fullscreenButton.id = 'fullscreen-toggle';
+      const locateButton = $('locate');
+      locateButton.hidden = false;
+      locateButton.innerHTML = mapControlIcons.locate;
+      locateButton.classList.add('map-view-button', 'map-locate-button');
+      locateButton.setAttribute('aria-label', '移至目前位置'); locateButton.title = '移至目前位置';
+      container.append(locateButton);
+      L.DomEvent.disableClickPropagation(container); L.DomEvent.disableScrollPropagation(container);
       L.DomEvent.on(fullscreenButton, 'click', (event) => {
         L.DomEvent.stop(event);
         const on = !document.body.classList.contains('map-fullscreen');
         applyMapFullscreen(on);
         if (embedded) window.parent.postMessage({ type: 'jtr-map-fullscreen', on }, location.origin);
-      });
-      L.DomEvent.on(backgroundButton, 'click', (event) => {
-        L.DomEvent.stop(event);
-        const source = $('geometry-source');
-        if (!source || !map) return;
-        const center = map.getCenter();
-        const zoom = map.getZoom();
-        source.value = geometrySource === 'official' ? 'site' : 'official';
-        source.dispatchEvent(new Event('change', { bubbles: true }));
-        map.setView(center, zoom, { animate: false });
-      });
-      L.DomEvent.on(shareButton, 'click', (event) => {
-        L.DomEvent.stop(event);
-        void shareMap();
       });
       return container;
     },
@@ -188,7 +170,6 @@ function addMapViewControls() {
   new MapViewControl().addTo(map);
   updateMapViewControls();
 }
-
 window.addEventListener('message', (event) => {
   if (!embedded || event.origin !== location.origin || event.source !== window.parent) return;
   if (event.data?.type !== 'jtr-map-fullscreen') return;
@@ -201,6 +182,7 @@ function closePrefectureList() {
   if (!list || !toggle) return;
   list.hidden = true;
   toggle.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('map-secondary-open');
 }
 
 function showPrefecture(prefecture) {
@@ -235,10 +217,11 @@ function setupPrefectureList() {
   toggle.addEventListener('click', () => {
     const open = list.hidden;
     list.hidden = !open;
+    document.body.classList.toggle('map-secondary-open', open);
     toggle.setAttribute('aria-expanded', String(open));
   });
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('.prefecture-picker')) closePrefectureList();
+    if (!event.target.closest('.prefecture-picker') && !event.target.closest('#prefecture-more')) closePrefectureList();
   });
 }
 
@@ -396,6 +379,7 @@ function updateSelection() {
   $('pick-destination').textContent = selectionPurpose === 'origin' ? '確認起站及落車站' : '選為落車站';
   $('pick-destination').disabled = !picked || (selectionPurpose === 'origin' && !origin) || !!(origin && picked.id === origin.id) || (needsOriginConfirmation && !originConfirmed);
   $('origin-view').hidden = !origin;
+  document.body.classList.toggle('station-selected', !!picked);
   syncSearchSelection();
 }
 
@@ -973,18 +957,31 @@ $('pick-destination').addEventListener('click', () => {
   } else {
     try {
       sessionStorage.setItem('jtr.mapSelection', JSON.stringify(selection));
-      location.assign('/?railmap_apply=1');
+      location.assign(new URL('../?railmap_apply=1', location.href).href);
     } catch {
       status('無法接回提醒器，請在主頁按「在地圖揀站」再選。');
     }
   }
 });
 $('geometry-source').addEventListener('change', (event) => {
+  const center = map?.getCenter();
+  const zoom = map?.getZoom();
   geometrySource = event.target.value;
   syncGeometryBackground();
+  if (center && Number.isFinite(zoom)) map.setView(center, zoom, { animate: false });
   renderTracks();
 });
 
+$('share-map').addEventListener('click', () => { void shareMap(); });
+$('prefecture-more').addEventListener('click', () => {
+  const list = $('prefecture-list');
+  const toggle = $('prefecture-toggle');
+  if (!list.hidden) { closePrefectureList(); document.body.classList.remove('map-secondary-open'); return; }
+  document.body.classList.add('map-secondary-open');
+  list.hidden = false;
+  toggle.setAttribute('aria-expanded', 'true');
+  list.querySelector('button')?.focus();
+});
 $('locate').addEventListener('click', () => {
   if (!map || locating) return;
   if (!navigator.geolocation) { status('這個瀏覽器不能定位；可選都道府縣或拖動地圖。'); return; }

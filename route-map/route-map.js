@@ -314,7 +314,7 @@
     if (!originIdentity || !destinationIdentity || !activeRoute || origin.pathId !== destination.pathId || origin.lineIndex === destination.lineIndex) return;
     try {
       sessionStorage.setItem('railmap.destinationCandidate', JSON.stringify(destinationIdentity));
-      window.location.assign('/?railmap_apply=1');
+      window.location.assign(new URL('../?railmap_apply=1', location.href).href);
     } catch (error) {
       ui.applyStatus.textContent = '無法寫入此分頁的暫存資料，請檢查瀏覽器儲存權限後再試。';
     }

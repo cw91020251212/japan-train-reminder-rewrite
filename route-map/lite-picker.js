@@ -7,7 +7,8 @@
   const params = new URLSearchParams(location.search);
   if (!params.has('select')) params.set('select', 'destination');
   params.set('geometry', params.get('geometry') === 'site' ? 'site' : 'official');
-  params.set('v', 'route-map-assets-20261208-g1');
+  params.set('v', 'route-map-assets-20261208-g2');
+  if (!embedded) params.set('wrapperBack', '1');
 
   const mapUrl = new URL('./index.html', location.href);
   mapUrl.search = params.toString();

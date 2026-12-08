@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const js = fs.readFileSync(path.join(root, 'map-picker.js'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'map-picker.css'), 'utf8');
+assert.match(html, /id="geometry-source"/, 'single map mode selector remains present');
+assert.match(html, /id="share-map"/, 'share remains available in More');
+assert.match(html, /data\/README\.md/, 'data source link remains');
+assert.match(html, /osm-derived\/README\.md/, 'derived geometry licence link remains');
+assert.match(js, /document\.body\.classList\.toggle\('station-selected', !!picked\)/, 'empty selection is hidden until station selected');
+assert.match(js, /const center = map\?\.getCenter\(\);[\s\S]*const zoom = map\?\.getZoom\(\);[\s\S]*map\.setView\(center, zoom, \{ animate: false \}\)/, 'style switch preserves map center and zoom');
+assert.match(js, /options: \{ position: 'bottomright' \}/, 'secondary controls dock to map edge');
+assert.match(css, /\.map-view-controls \.map-view-button[^}]*width: 44px;[^}]*height: 44px/, 'map-edge buttons retain comfortable tappable targets');
+console.log('map-picker-ui: 8 assertions passed');
