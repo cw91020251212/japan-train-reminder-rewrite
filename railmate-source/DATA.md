@@ -6,7 +6,7 @@
 
 Repository: <https://github.com/cw91020251212/japan-train-reminder-rewrite>
 
-Pinned revision: `8c59af5f8bf602b6c0b9582ffd3cf5c00478598d` (short reference `8c59af5`). The import uses only `data/lines.json` and `hk/mtr-network.js` from the read-only local clone, normally `/tmp/legacy-rail`. The generator verifies both the revision and the exact committed contents of these two input files. The legacy root `/tmp/railmate-github/data/lines.json` was also checked byte-for-byte against `8c59af5:data/lines.json`; the pinned clone contains the identical file. Use a clone checked out at the pinned revision for reproduction, even if the development repository's HEAD has moved on.
+Pinned revision: `8c59af5f8bf602b6c0b9582ffd3cf5c00478598d` (short reference `8c59af5`). The importer uses only `data/lines.json` and `hk/mtr-network.js` from a checkout of that revision. It verifies the revision and the exact committed contents of both files.
 
 ## Japan: MLIT attribution
 
@@ -28,7 +28,7 @@ The output contains **no vertices, GeoJSON, track polylines, geometry indexes, o
 
 ## Hong Kong: carried-over reference
 
-The **10** existing reference route lines in `hk/mtr-network.js` are carried over for the user-authorized redesign. Operator labels are `港鐵`; region is `hk`. Third-party licensing and official MTR endorsement are not asserted. Source station names and source line names are retained; English station names, route aliases, branch labels and presentation colors are curated additions. Coordinates, neighbor graphs and official journey-planner IDs are not copied.
+The **10** existing reference route lines come from `hk/mtr-network.js`. Operator labels are `港鐵`; region is `hk`. Third-party licensing and official MTR endorsement are not asserted. Source station names and source line names are retained; English station names, route aliases, branch labels and presentation colors are curated additions. Coordinates, neighbor graphs and official journey-planner IDs are not copied.
 
 The ten lines become **12 separate selectable paths**:
 
@@ -55,9 +55,9 @@ The complete Yamanote `x9042` has **30/30 English, 7/30 Chinese** labels; Ginza 
 From the project directory, using Python 3.9 or later and the exact pinned legacy clone:
 
 ```sh
-python3 scripts/import-rail-data.py --source /tmp/legacy-rail
-python3 scripts/import-rail-data.py --source /tmp/legacy-rail --output /tmp/rail-data-check.json
-cmp public/rail-data.json /tmp/rail-data-check.json
+python3 scripts/import-rail-data.py --source ../legacy-checkout
+python3 scripts/import-rail-data.py --source ../legacy-checkout --output rail-data-check.json
+cmp public/rail-data.json rail-data-check.json
 ```
 
 The stdlib-only importer performs no network access and deterministically writes UTF-8 compact JSON with a trailing newline. It validates route-ID uniqueness, the compact field whitelist, two-or-more-stop paths, safe Hong Kong branch adjacency, the ten reference line codes, the unique Yamanote loop flag, Japanese source path/stop order, exact stop names/coordinates, coordinate types/ranges and membership of optional labels in the curated dictionary. It prints route, stop, coordinate and localization counts, byte size and SHA-256. An optional `--output PATH` supports comparison without replacing the delivered file.

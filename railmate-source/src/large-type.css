@@ -363,7 +363,6 @@ button.pill { min-height: max(48px, 3rem); }
 .gps-sequence > h3 { font-size: 1.25rem; line-height: 1.4; margin: 0 0 .75rem; }
 .gps-setup-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: 1rem; }
 .gps-setup-actions > button, .gps-setup-actions > a { flex: 1 1 12rem; min-height: max(48px, 3rem); font-size: 1.0625rem; line-height: 1.5; padding: .75rem 1rem; }
-.no-motion-hint { font-size: .9375rem; line-height: 1.5; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
 .sr-only:not(:focus):not(:active) {
   position: absolute;
   width: 1px;
@@ -385,7 +384,6 @@ button.pill { min-height: max(48px, 3rem); }
 }
 @media (max-width: 26rem) {
   .gps-setup-actions > * { flex-basis: 100%; }
-  .no-motion-hint { flex-basis: 100%; }
 }
 
 /* Readable transport hierarchy with no generated status words. */
