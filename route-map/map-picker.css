@@ -459,8 +459,88 @@ body.has-origin:not(.station-selected) .selection #origin-label { grid-column:1;
 body.has-origin:not(.station-selected) .selection #line-panel { grid-column:2; flex:none; }
 body.has-origin:not(.station-selected) .selection #origin-label,
 body.has-origin:not(.station-selected) .selection #line-panel { grid-row:1; }
-#line-panel > summary { font-size:13px; }
+#line-panel > summary { font-size:15px; min-height:44px; }
+
+/* Keep low-frequency map modes out of the always-visible toolbar. */
+.more-content > .geometry-controls { flex:1 1 100%; max-width:500px; }
+.more-content > .geometry-controls label { font-size:16px; }
+.more-content > .geometry-controls select { min-height:44px; font-size:16px; }
+.more-content > .geometry-controls #geometry-note:not([hidden]) { flex-basis:100%; }
+.map-more summary { font-size:15px; }
+
+/* Selection details replace the now-redundant visible status line, without removing its live announcement. */
+body.station-selected #map-status,
+body.has-origin #map-status {
+  position:absolute;
+  width:1px;
+  height:1px;
+  min-height:0;
+  margin:-1px;
+  padding:0;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+.selection #selected-name:not(:empty) { font-size:17px; }
+.selection #origin-label { font-size:14px; }
+.line-panel-head #line-list-toggle { min-height:44px; font-size:15px; }
+#line-panel-hint { font-size:14px; }
 
 @media (min-width:700px) {
   .selection { max-height:min(30dvh, 320px); padding-left:18px; padding-right:18px; }
 }
+
+/* Keep the map-options entry in the header row, leaving its compact menu usable without a permanent extra row. */
+.header-row { padding-right:112px; }
+.map-more { position:absolute; top:max(5px, env(safe-area-inset-top)); right:8px; z-index:1004; width:104px; margin:0; }
+.map-more > summary { display:flex; width:104px; min-height:42px; align-items:center; justify-content:center; white-space:nowrap; font-size:14px; }
+.map-more[open] .more-content { position:absolute; top:calc(100% + 4px); right:0; width:min(95vw, 760px); max-height:min(72dvh, 640px); overflow:auto; padding:9px 11px; border:1px solid #c4d5ce; border-radius:12px; background:#f8fbf9; box-shadow:0 8px 24px #172c2630; }
+
+/* The open panel keeps its keyboard-focusable summary beside the selectors in the same row. */
+body.route-panel-open #line-panel { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px; }
+body.route-panel-open #line-panel > summary { grid-column:2; grid-row:1; display:flex; width:auto; min-width:60px; min-height:44px; padding:5px 8px; justify-content:center; }
+body.route-panel-open .line-panel-content { grid-column:1; grid-row:1; min-width:0; width:100%; margin:0; padding:0; border:0; border-radius:0; background:transparent; }
+body.route-panel-open .line-panel-head { flex-wrap:nowrap; justify-content:flex-start; gap:5px; width:100%; min-width:0; }
+body.route-panel-open .line-panel-head > strong,
+body.route-panel-open #line-panel-hint { display:none; }
+body.route-panel-open #line-chooser,
+body.route-panel-open #line-station-chooser { flex:1 1 96px; min-width:76px; max-width:none; min-height:44px; padding:5px 6px; font-size:14px; }
+body.route-panel-open .line-panel-head #line-list-toggle { flex:0 0 auto; min-height:44px; padding:5px 9px; font-size:14px; }
+#line-station-chooser[hidden] { display:none !important; }
+
+/* Before confirming the start, the picked-point line chooser already lives in the route panel. */
+body.station-selected:not(.has-origin) .selection .destination-line { display:none !important; }
+
+/* A confirmed destination uses two clear rows: route/line choices, then the two confirmation actions. */
+body.has-origin.station-selected .selection {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+  grid-template-rows:44px 44px;
+  align-items:center;
+  gap:6px 8px;
+  padding:5px 9px max(5px, env(safe-area-inset-bottom));
+}
+body.has-origin.station-selected .selection #line-panel { grid-column:1; grid-row:1; width:100%; min-width:0; margin:0; padding:0; }
+body.has-origin.station-selected .selection #line-panel > summary { width:100%; min-height:44px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+body.has-origin.station-selected .selection .destination-line:not([hidden]) { grid-column:2; grid-row:1; display:flex; width:100%; min-width:0; min-height:44px; margin:0; gap:4px; font-size:13px; }
+body.has-origin.station-selected .selection #destination-line-chooser { flex:1 1 auto; width:100%; min-width:0; max-width:none; min-height:44px; padding:4px 5px; font-size:13px; }
+body.has-origin.station-selected .selection .pick-actions { grid-column:1 / -1; grid-row:2; display:flex; width:100%; max-width:none; flex-wrap:nowrap; justify-self:stretch; gap:8px; margin:0; }
+body.has-origin.station-selected .selection .pick-actions button { flex:1 1 0; min-width:0; min-height:44px; padding:5px 8px; font-size:15px; line-height:1.2; }
+body.has-origin.station-selected .selection #origin-label,
+body.has-origin.station-selected .selection #selected-name:not(:empty) {
+  position:absolute;
+  width:1px;
+  height:1px;
+  margin:-1px;
+  padding:0;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+body.has-origin:not(.station-selected) .selection #line-panel[open] { grid-column:1 / -1; grid-row:1; }
+body.has-origin:not(.station-selected) .selection #line-panel[open] ~ #origin-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+body.station-selected:not(.has-origin) .selection #line-panel[open] { grid-column:1 / -1; grid-row:1; }
+body.station-selected:not(.has-origin) .selection #line-panel[open] ~ #selected-name,
+body.station-selected:not(.has-origin) .selection #line-panel[open] ~ .pick-actions { grid-row:2; }

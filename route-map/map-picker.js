@@ -38,6 +38,7 @@ const externalGeometryCache = new Map();
 const externalGeometryLoads = new Map();
 let regionRenderSerial = 0;
 let baseTiles;
+let lastMapSize = null;
 
 const mapControlIcons = {
   expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>',
@@ -128,11 +129,25 @@ async function shareMap() {
   }
 }
 
+function preserveMapViewAfterLayoutChange() {
+  if (!map) return;
+  const center = map.getCenter();
+  const zoom = map.getZoom();
+  requestAnimationFrame(() => {
+    if (!map) return;
+    const size = map.getSize();
+    const changed = !lastMapSize || size.x !== lastMapSize.x || size.y !== lastMapSize.y;
+    lastMapSize = size;
+    if (!changed) return;
+    map.invalidateSize({ pan: false });
+    if (Number.isFinite(zoom)) map.setView(center, zoom, { animate: false });
+  });
+}
+
 function applyMapFullscreen(on) {
   document.body.classList.toggle('map-fullscreen', on);
   updateMapViewControls();
-  requestAnimationFrame(() => map?.invalidateSize());
-  setTimeout(() => map?.invalidateSize(), 80);
+  preserveMapViewAfterLayoutChange();
 }
 
 function syncGeometryBackground() {
@@ -296,12 +311,32 @@ function syncLineListButton() {
   const button = $('line-list-toggle');
   if (!button) return;
   button.setAttribute('aria-expanded', String(lineListOpen));
-  button.textContent = lineListOpen ? '收起車站清單' : '列出沿線車站';
+  button.textContent = lineListOpen ? '收起選單' : '選沿線站';
+}
+
+function renderLineStationChooser() {
+  const chooser = $('line-station-chooser');
+  if (!chooser) return;
+  chooser.replaceChildren();
+  const visible = lineListOpen && !!activeRoute && !$('station-search').value.trim();
+  chooser.hidden = !visible;
+  if (!visible) return;
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = '選擇沿線車站';
+  chooser.append(placeholder);
+  for (const point of routeStations(data.points, activeRoute)) {
+    const option = document.createElement('option');
+    option.value = point.id;
+    option.textContent = point.name;
+    chooser.append(option);
+  }
 }
 
 function setLineListOpen(open) {
   lineListOpen = open && !!activeRoute;
   syncLineListButton();
+  renderLineStationChooser();
   showSearch();
 }
 
@@ -309,7 +344,8 @@ function renderLinePanel() {
   const panel = $('line-panel');
   const wasHidden = panel.hidden;
   const finish = () => {
-    if (wasHidden !== panel.hidden) requestAnimationFrame(() => map?.invalidateSize());
+    document.body.classList.toggle('route-panel-open', !panel.hidden && panel.open);
+    if (wasHidden !== panel.hidden) preserveMapViewAfterLayoutChange();
   };
   const base = origin || picked;
   if (!base || !data) {
@@ -343,7 +379,7 @@ function renderLinePanel() {
       || originRoutes[0];
   }
   panel.hidden = false;
-  $('line-panel-summary').textContent = origin ? '起站沿線站' : '路線／沿線站';
+  $('line-panel-summary').textContent = panel.open ? '收起' : origin ? `${origin.name} · 沿線站` : '路線／沿線站';
   const chooser = $('line-chooser');
   chooser.replaceChildren();
   for (const route of originRoutes) {
@@ -364,6 +400,7 @@ function renderLinePanel() {
   $('line-panel-hint').textContent = pickOriginHint;
   $('station-search').placeholder = '站名，例如 新宿';
   syncLineListButton();
+  renderLineStationChooser();
   renderPickedRouteChooser();
   renderTracks();
   if (lineListOpen) showSearch();
@@ -382,26 +419,31 @@ function updateSelection() {
   $('pick-origin').disabled = !picked || !!(fixedOriginName && picked.name !== fixedOriginName);
   $('pick-destination').hidden = !picked || (selectionPurpose === 'origin' && !origin)
     || (needsOriginConfirmation && !originConfirmed);
-  $('pick-destination').textContent = selectionPurpose === 'origin' && origin ? '確認起站及落車站' : '選為落車站';
+  $('pick-destination').textContent = selectionPurpose === 'origin' && origin
+    ? `確認「${picked?.name ?? '落車站'}」`
+    : '選為落車站';
   $('pick-destination').disabled = !picked || (selectionPurpose === 'origin' && !origin) || !!(origin && picked.id === origin.id) || (needsOriginConfirmation && !originConfirmed);
   $('pick-actions').hidden = !picked || ($('pick-origin').hidden && $('pick-destination').hidden);
   $('origin-view').hidden = !origin;
   document.body.classList.toggle('station-selected', !!picked);
   document.body.classList.toggle('has-origin', !!origin || !!fixedOriginName);
   syncSearchSelection();
-  requestAnimationFrame(() => map?.invalidateSize({ pan: false }));
+  preserveMapViewAfterLayoutChange();
 }
 
 function selectPoint(point, move = false, keepResults = false) {
   picked = point;
   pickedRoute = null;
+  lineListOpen = false;
+  syncLineListButton();
   $('line-panel').open = false;
+  document.body.classList.remove('route-panel-open');
   if (!keepResults) {
     $('search-results').hidden = true;
     $('station-search').blur();
   }
-  updateSelection();
   if (move) map.setView([point.lat, point.lng], 15);
+  updateSelection();
   renderStations();
   renderLinePanel();
   if (keepResults) showSearch();
@@ -869,11 +911,16 @@ function appendSearchGroup(list, text, count) {
 function showSearch() {
   if (!data) return;
   const query = $('station-search').value.trim();
+  renderLineStationChooser();
   const list = $('search-results');
   list.replaceChildren();
   const routePoints = activeRoute ? routeStations(data.points, activeRoute) : [];
   const lineMatches = routePoints.filter((point) => !query || point.name.includes(query));
   const showLine = !!activeRoute && (lineListOpen || !!query);
+  if (!query && lineListOpen && activeRoute) {
+    list.hidden = true;
+    return;
+  }
   list.hidden = !stationListVisible(query, lineListOpen, !!activeRoute);
   if (list.hidden) return;
 
@@ -911,7 +958,17 @@ $('station-search').addEventListener('focus', () => {
   if ($('station-search').value.trim() || lineListOpen) showSearch();
 });
 $('line-list-toggle').addEventListener('click', () => setLineListOpen(!lineListOpen));
-$('line-panel').addEventListener('toggle', () => requestAnimationFrame(() => map?.invalidateSize({ pan: false })));
+$('line-station-chooser').addEventListener('change', () => {
+  const point = data?.points.find((candidate) => candidate.id === $('line-station-chooser').value);
+  if (point) selectPoint(point, true);
+});
+$('line-panel').addEventListener('toggle', () => {
+  const panel = $('line-panel');
+  document.body.classList.toggle('route-panel-open', !panel.hidden && panel.open);
+  $('line-panel-summary').textContent = panel.open ? '收起' : origin ? `${origin.name} · 沿線站` : '路線／沿線站';
+  preserveMapViewAfterLayoutChange();
+});
+document.querySelector('.map-more').addEventListener('toggle', preserveMapViewAfterLayoutChange);
 setupPrefectureList();
 $('origin-view').addEventListener('click', () => { if (origin) map.setView([origin.lat, origin.lng], 14); });
 $('show-tracks').addEventListener('change', renderTracks);
@@ -976,11 +1033,8 @@ $('pick-destination').addEventListener('click', () => {
   }
 });
 $('geometry-source').addEventListener('change', (event) => {
-  const center = map?.getCenter();
-  const zoom = map?.getZoom();
   geometrySource = event.target.value;
   syncGeometryBackground();
-  if (center && Number.isFinite(zoom)) map.setView(center, zoom, { animate: false });
   renderTracks();
 });
 
@@ -1027,6 +1081,8 @@ async function init() {
     },
   });
   map = L.map('map', { preferCanvas: true, renderer: new OffsetCanvas(), minZoom: 4, maxZoom: 18 }).setView([defaultPoint.lat, defaultPoint.lng], 13);
+  lastMapSize = map.getSize();
+  window.addEventListener('resize', preserveMapViewAfterLayoutChange);
   addMapViewControls();
   trackLayer = L.layerGroup().addTo(map);
   markerLayer = L.layerGroup().addTo(map);
