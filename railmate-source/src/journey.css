@@ -40,3 +40,13 @@
 @media (max-width:420px) {
   .custom-leg .station-fields { grid-template-columns:1fr; }
 }
+
+.map-entry-row { margin-block-end:.6rem; }
+.map-entry.button {
+  display:flex; width:100%; min-height:3rem; justify-content:center;
+  line-height:1.35; padding:.55rem .4rem; white-space:normal; overflow-wrap:anywhere;
+}
+.map-entry.button .icon { flex:none; }
+.station-fields .map-entry.button, .custom-route-field .map-entry.button,
+.picker-modal .map-entry.button { margin-block:.5rem; }
+.map-picker-note { margin:.1rem 0 .6rem; color:var(--muted); font-size:1rem; }

@@ -49,7 +49,8 @@ export function planFromLegs(drafts: readonly CustomLegDraft[], routeById: Route
  * custom-dir carries data-value="1"/"-1"; custom-add/remove edit the array.
  * Every control carries a zero-based data-index (add uses the insertion index).
  */
-export function customJourneySetup(drafts: readonly CustomLegDraft[], routeById: RouteLookup): string {
+export function customJourneySetup(drafts: readonly CustomLegDraft[], routeById: RouteLookup,
+  mapButton: (kind:'route'|'from'|'to', index:number, disabled:boolean)=>string = ()=>''): string {
   const shown = drafts.length ? drafts : [newCustomLeg()];
   const sections = shown.map((draft, index) => {
     const found = routeById(draft.routeId);
@@ -60,7 +61,8 @@ export function customJourneySetup(drafts: readonly CustomLegDraft[], routeById:
     const prefix = `custom-leg-${index}`;
     const choose = (kind: 'route' | 'from' | 'to', label: string, value: string, markup: string, disabled = false) => {
       const id = `${prefix}-${kind}`;
-      return `<div class="custom-${kind}-field"><label class="tiny-label" for="${id}">${label}</label><button id="${id}" type="button" class="chooser${value ? ' is-set' : ''}" data-action="custom-${kind}" data-index="${index}" aria-label="${h(`第 ${index + 1} 段 ${label}${value ? `：${value}` : ''}`)}"${disabled ? ' disabled' : ''}>${markup}</button></div>`;
+      const button=mapButton(kind,index,disabled);
+      return `<div class="custom-${kind}-field"><label class="tiny-label" for="${id}">${label}</label>${kind==='route'?button:''}<button id="${id}" type="button" class="chooser${value ? ' is-set' : ''}" data-action="custom-${kind}" data-index="${index}" aria-label="${h(`第 ${index + 1} 段 ${label}${value ? `：${value}` : ''}`)}"${disabled ? ' disabled' : ''}>${markup}</button>${kind==='route'?'':button}</div>`;
     };
     const route = choose('route', '路線', line ? `${journeyLineName(line)} · ${line.operator}` : '', line ? `<span class="line-copy"><strong>${h(journeyLineName(line))}</strong><small>${h(line.operator)}</small></span>` : '<span>揀日本路線</span>');
     const stations = choose('from', '上車站', stationText(from), stopLabel(from, '揀上車站'), !line)
