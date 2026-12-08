@@ -544,3 +544,37 @@ body.has-origin:not(.station-selected) .selection #line-panel[open] ~ #origin-la
 body.station-selected:not(.has-origin) .selection #line-panel[open] { grid-column:1 / -1; grid-row:1; }
 body.station-selected:not(.has-origin) .selection #line-panel[open] ~ #selected-name,
 body.station-selected:not(.has-origin) .selection #line-panel[open] ~ .pick-actions { grid-row:2; }
+
+/* Readable picks while preserving the original map, controls, and confirmed route state. */
+#station-search, #search-form button { min-height: 44px; font-size: 17px; }
+#search-form button { padding-inline: 7px; }
+.map-more > summary { min-height: 44px; font-size: 17px; }
+.more-content :is(button, a, label) { min-height: 44px; font-size: 16px; }
+.more-content > .geometry-controls select { font-size: 18px; }
+#search-results button { font-size: 18px; }
+#search-results small { font-size: 14px; }
+.station-name { font-size: 14px; }
+.station-marker.picked .station-name { font-size: 16px; font-weight: 800; }
+.selection #origin-label { font-size: 16px; }
+.selection #selected-name:not(:empty) { font-size: 20px; }
+.selection .pick-actions button,
+body.has-origin.station-selected .selection .pick-actions button { min-height: 48px; font-size: 17px; }
+body.has-origin.station-selected .selection { grid-template-rows: auto auto auto; }
+body.has-origin.station-selected .selection #selected-name:not(:empty) {
+  position: static; grid-column: 1 / -1; grid-row: 1; width: 100%; height: auto; margin: 0;
+  overflow: visible; clip: auto; clip-path: none; white-space: normal;
+}
+body.has-origin.station-selected .selection :is(#line-panel, .destination-line:not([hidden])) { grid-row: 2; }
+body.has-origin.station-selected .selection .pick-actions { grid-row: 3; }
+body.has-origin.station-selected .selection #destination-line-chooser { font-size: 16px; }
+@media (max-width: 440px) {
+  .header-row { padding-right: 93px; }
+  .map-more, .map-more > summary { width: 86px; }
+  #station-search { padding-inline: 6px; }
+  body.station-selected:not(.has-origin) .selection { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.station-selected:not(.has-origin) .selection #selected-name:not(:empty) { grid-column: 1 / -1; grid-row: 1; }
+  body.station-selected:not(.has-origin) .selection #line-panel { grid-column: 1; grid-row: 2; }
+  body.station-selected:not(.has-origin) .selection .pick-actions { grid-column: 2; grid-row: 2; }
+  body.station-selected:not(.has-origin) .selection #line-panel[open] { grid-column: 1 / -1; grid-row: 2; }
+  body.station-selected:not(.has-origin) .selection #line-panel[open] ~ .pick-actions { grid-column: 1 / -1; grid-row: 3; }
+}

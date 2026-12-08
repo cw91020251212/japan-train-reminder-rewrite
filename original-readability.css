@@ -1,0 +1,43 @@
+/* Readability for the original Japanese reminder. The Next app still owns all state. */
+:root { font-size: 18px; }
+.app :is(button, input, select) { max-width: 100%; }
+.app .place-pick, .app .home-actions :is(.map-launcher,.secondary) { min-height: 56px; }
+.app .home-actions :is(.map-launcher,.secondary) { font-size: 1.06rem; overflow-wrap: anywhere; }
+.app .map-free {
+  width: 100%; min-height: 52px; margin-block: .5rem 0; padding: .55rem .7rem;
+  border: 1px solid #257560; border-radius: 14px; background: #e4f4eb;
+  color: #114f41; font-size: 1.06rem; text-decoration: none; gap: .35rem;
+}
+.app :is(.place-switch,[data-station-now-button],[data-gps],[data-ticket-start],[data-manual-stop]) {
+  min-height: 48px; overflow-wrap: anywhere;
+}
+.app :is(.journey-line,.journey-reason,.journey-edit .text-button,.journey-more summary) { font-size: 1rem; }
+.app :is(.journey-stops-details > summary,.journey-stop-choice > summary) { min-height: 44px; padding-block: .45rem; }
+.app .journey-stops { padding-inline-start: 1.5rem; }
+.app .journey-stops li { padding-block: .24rem; overflow-wrap: anywhere; }
+.app .journey-stops li::marker { color: #16705d; font-weight: 800; }
+.app .journey-station { min-width: 0; }
+.app .journey-demo {
+  width: 100%; margin-top: .6rem; border: 1px solid #6f947e; border-radius: 12px;
+  padding-inline: .6rem; background: #f5faf6; color: #164e40; font-size: 1rem;
+  text-decoration: none;
+}
+.app .mtr-stop { width: 5.1rem; }
+.app .mtr-stop b { overflow-wrap: anywhere; }
+.app .mtr-stop small { font-size: .85rem; line-height: 1.3; }
+.app .mtr-stop.here small { color: #8a3f1c; }
+.app .mtr-stop.next small { color: #6d4700; }
+.app .mtr-stop.dest small { color: #14614c; }
+.app .auto-route-current { font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
+.app .auto-route-summary-pill { font-size: .95rem; }
+.app :is(.auto-route-apply,.auto-route-next,.transfer-link) { min-height: 48px; }
+.app .auto-route-next { font-size: 1.05rem; overflow-wrap: anywhere; }
+.app .auto-route-toolbar { flex-wrap: wrap; }
+.app .auto-route-zoom { flex-wrap: wrap; }
+.app .auto-route-zoom button { min-width: 44px; min-height: 44px; }
+.app :is(.auto-route-toolbar-label,.auto-route-hint) { font-size: .88rem; }
+@media (max-width: 350px) {
+  .app .home-actions, .app .dock-row { gap: .35rem; }
+  .app .home-actions button { padding-inline: .4rem; }
+  .app .dock-row { gap: .35rem; }
+}

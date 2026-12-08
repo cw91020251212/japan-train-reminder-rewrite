@@ -1,0 +1,52 @@
+/* Hong Kong only: retain existing text-size keys and all map/GPS logic. */
+:root { font-size: 18px; }
+html[data-text-size="small"] { font-size: 16px; }
+html[data-text-size="normal"] { font-size: 18px; }
+html[data-text-size="large"] { font-size: 21px; }
+.brand h1 { line-height: 1.25; }
+.brand p, .sub, .route-summary p, .settings-group p,
+.alert-add-caption, .alert-order-note, .map-head p, .map-note,
+.footer, .locate-note, .tracking-feedback { font-size: .85rem; line-height: 1.55; }
+.field-label, .settings-group h3 { font-size: .95rem; }
+.select, .button, .route-summary b, .reverse-direction,
+.screen-saver-launch, .station-picker strong { font-size: 1rem; }
+.select, .mini-select { min-width: 0; min-height: 44px; }
+.icon-btn { width: 44px; height: 44px; flex: none; }
+.segmented button, .view-tabs button, .station-picker button,
+.reverse-direction, .screen-saver-launch, .time-button { min-height: 44px; font-size: .9rem; }
+.close-settings { min-width: 44px; min-height: 44px; }
+.alert-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.alert-add .select { font-size: .95rem; }
+.alert-add .button { grid-column: 1 / -1; min-height: 44px; padding: 10px; font-size: 1rem; white-space: normal; }
+.alert-item { grid-template-columns: minmax(0, 1fr) 132px 44px; }
+.alert-item b { font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+.alert-item small, .alert-order-direction { font-size: .85rem; line-height: 1.45; }
+.alert-order-badge { font-size: .8rem; }
+.mini-select { font-size: .9rem; }
+.alert-voice-btn, .alert-move-btn, .delete-btn { width: 44px; height: 44px; }
+.alert-item-actions { min-width: 44px; gap: 6px; }
+.alert-voice-btn.is-muted::after { left: 10px; top: 21px; }
+.progress-station { font-size: .95rem; }
+.progress-station small { font-size: .8rem; }
+.map-controls button, .map-controls button.icon-control { min-width: 44px; width: auto; height: 44px; font-size: .9rem; }
+.map-controls button.icon-control { font-size: 1.2rem; }
+.station-picker span, .legend, .line-legend { font-size: .85rem; }
+.estimate-head { flex-wrap: wrap; }
+.estimate-row { flex-wrap: wrap; }
+.estimate-row small { white-space: normal; }
+@media (max-width: 480px) {
+  .plan-grid { grid-template-columns: minmax(0, 1fr); }
+  .tracking-controls { grid-template-columns: minmax(0, 1fr); }
+  .alert-item { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .alert-mode-wrap { flex-direction: row; gap: 8px; }
+  .alert-mode-wrap .mini-select { flex: 1; }
+  .alert-item-actions { flex-direction: row; justify-content: flex-end; }
+  .journey-visual-head { display: block; }
+  .view-tabs { margin-top: 10px; width: max-content; max-width: 100%; }
+  .map-head { flex-wrap: wrap; }
+  .time-button { flex-wrap: wrap; }
+  .topology-hint { display: none; }
+}
+@media (max-width: 370px) {
+  .alert-add { grid-template-columns: minmax(0, 1fr); }
+}

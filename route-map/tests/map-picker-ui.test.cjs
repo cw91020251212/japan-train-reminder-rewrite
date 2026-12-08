@@ -15,7 +15,7 @@ assert.match(geometryChange, /geometrySource = event\.target\.value;[\s\S]*syncG
 assert.doesNotMatch(geometryChange, /setView\(/, 'map center and zoom remain untouched when switching map style');
 assert.match(js, /options: \{ position: 'bottomright' \}/, 'secondary controls dock to map edge');
 assert.match(css, /\.map-view-controls \.map-view-button[^}]*width: 44px;[^}]*height: 44px/, 'map-edge buttons retain comfortable tappable targets');
-assert.match(html, /<details class="map-more"><summary>更多地圖選項<\/summary><div class="more-content"><section class="geometry-controls"/, 'map mode selector stays available inside More without taking always-visible map space');
+assert.match(html, /<details class="map-more"><summary>地圖選項<\/summary><div class="more-content"><section class="geometry-controls"/, 'map mode selector stays available inside More without taking always-visible map space');
 assert.match(css, /\.more-content > \.geometry-controls[^}]*flex:1 1 100%/, 'the map mode row remains full-width and readable when expanded');
 assert.match(css, /body\.station-selected #map-status,[\s\S]*clip-path:inset\(50%\)/, 'selection status remains screen-reader-only instead of reserving a redundant visible row');
 assert.match(css, /#line-panel > summary \{ font-size:15px; min-height:44px; \}/, 'route selector remains legible and tappable below the map');
