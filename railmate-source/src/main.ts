@@ -1,9 +1,11 @@
 import './style.css';
 import './large-type.css';
 import './route-strip.css';
-import {routeStrip,routeWindow,drawRouteProgress,followRoute} from './route-strip.ts';
+import './journey.css';
+import {routeStrip,routeWindow,drawRouteProgress,followRoute,type RouteReading} from './route-strip.ts';
+import {journeyNetwork,journeyLineName,journeyMap,journeyDemo,type JourneyPlan,type JourneyLeg} from './journey.ts';
 import {LocationSession, locationPoints} from './location-session.ts';
-import {alertLine, locationBody, locationWarning, stopLabel, esc as h} from './location-view.ts';
+import {alertLine, locationBody, locationWarning, stopLabel, esc as h,type TransferNotice} from './location-view.ts';
 import {stationText, type Reading} from './location.ts';
 import {icon as i} from './icons.ts';
 import {countdown, defaultPrefs, estimate, isDraft, newDraft, pendingOutcome, regionName, regionTime, routeSearch, routeSlice, stateAt, stationChoices, stopSearch, timedLabel, toClock, travelDirection, validRegion, type Draft, type RailRoute, type Region, type Trip} from './core.ts';
@@ -38,6 +40,11 @@ let gpsRendered = '';
 let drawnSession: LocationSession | null = null;
 let routeIndex = -1;
 let routeSignal: Reading['signal'] = 'waiting';
+let network = journeyNetwork([]);
+let jpMode: 'direct'|'journey' = 'direct';
+const endpoints={from:'',to:''};
+let planned: JourneyPlan | undefined;
+let tracking: {plan:JourneyPlan; leg:number; map:ReturnType<typeof journeyMap>} | undefined;
 let directionChosen = Boolean(oldDraft?.region==='jp');
 let keptRecent: Draft | undefined;
 let typeScale: 'large'|'xl' = read<string>(typeKey,'large')==='xl'?'xl':'large';
@@ -49,7 +56,7 @@ let permissionResult = '';
 let focusBack = '';
 let processing = false;
 let confirmTime: {arrival: number; alertAt: number} | null = null;
-let pickerMode: 'route' | 'from' | 'to' | null = null;
+let pickerMode: 'route' | 'from' | 'to' | 'journey-from' | 'journey-to' | null = null;
 let pickerQuery = '';
 let selectedCount = 35;
 let checkedPermissions = permission();
@@ -90,6 +97,24 @@ function step(num: string, title: string, desc = '') {
 function chooser(type: 'route'|'from'|'to', label: string, value: string, glyph: string, disabled = false, station?: RailRoute['stops'][number]) {
   return `<button type="button" class="chooser${value?' is-set':''}" data-action="pick-${type}" ${disabled?'disabled':''} aria-label="${h(label)}${value?`：${h(value)}`:''}">${i(glyph)}<span>${station ? stopLabel(station) : h(value || label)}</span>${i(type === 'route' ? 'search' : 'chevron-down','end-icon')}</button>`;
 }
+function legDirection(leg:JourneyLeg) {
+  if(leg.line.loop)return `${leg.draft.direction===1?'外環':'內環'} · 下一站 ${stationText(leg.stops[1])}`;
+  return `往 ${stationText(leg.line.stops.at(leg.draft.to>leg.draft.from?-1:0))} 方向`;
+}
+function journeySetup() {
+  const pick=(key:'from'|'to')=>{
+    const label=key==='from'?'起點':'終點', stop=network.station(endpoints[key])?.stop;
+    return `<div><span class="tiny-label">${label}</span>${action(stop?`<span>${stopLabel(stop)}</span>`:`揀${label}`,`pick-journey-${key}`,'map-pin',`chooser${stop?' is-set':''}`,`aria-label="${h(stop?`${label}：${stationText(stop)}`:`揀${label}`)}"${network.stations.length?'':' disabled'}`)}</div>`;
+  };
+  const summary=planned?`<section class="journey-plan" aria-label="建議行程"><h3>建議行程 · ${planned.legs.length-1} 次轉車</h3><p>按站數同轉車次數規劃，唔代表最快班次。</p><ol>${planned.legs.map((leg,n)=>{
+    const previous=planned?.legs[n-1];
+    const change=previous?`<span class="journey-transfer">${h(stationText(previous.stops.at(-1)))}轉乘${h(journeyLineName(leg.line))}${previous.stops.at(-1)?.name!==leg.stops[0].name?` · 喺${h(stationText(leg.stops[0]))}上車`:''}</span>`:'';
+    return `<li>${change}<strong>${h(journeyLineName(leg.line))} · ${h(legDirection(leg))}</strong>${h(stationText(leg.stops[0]))} → ${h(stationText(leg.stops.at(-1)))} · ${leg.stops.length-1} 段站距</li>`;
+  }).join('')}</ol></section>`:endpoints.from&&endpoints.to?'<p class="field-message">呢兩站暫時未能規劃，請核對所揀嘅站。</p>':'';
+  const map=planned?journeyMap(planned):undefined;
+  const preview=map&&planned?routeStrip(map.stops,{index:-1,signal:'waiting'},stopLabel,i,{transfers:map.transfers,firstLine:journeyLineName(planned.legs[0].line),activeEnd:map.stops.length-1}):'';
+  return `<div class="form-step journey-picker"><h3>揀起點同終點</h3><div class="station-fields">${pick('from')}${action('','journey-swap','arrow-down-up','swap icon-button',`aria-label="對調起點與終點" ${endpoints.from&&endpoints.to?'':'disabled'}`)}${pick('to')}</div>${summary}<div class="journey-options">${action('開始行程定位','journey-start','map-pin','button primary',planned?'':'disabled')}${action('試玩轉車示範','journey-demo','train-front','button secondary',network.stations.length&&!(trip&&!trip.result)?'':'disabled')}</div>${preview}</div>`;
+}
 function setup() {
   const line = currentRoute(); const {from,to} = summary(draft);
   const entries = popular[draft.region].map(routeById).filter((r): r is RailRoute => Boolean(r)).slice(0,4);
@@ -103,8 +128,11 @@ function setup() {
   const needsDirection=Boolean(draft.region==='jp' && line?.loop && !directionChosen);
   const jp=draft.region==='jp';
   const gpsReady=Boolean(locationPoints(line,draft)) && !needsDirection;
-  return `<section class="card plan-card" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i('route')}</span><div><h2>${replacement ? '修改提醒' : '設定行程'}</h2><p>${jp?'揀路線、上車站同落車站。':'先揀路線同車站，再設定提醒時間。'}</p></div></div>${switchRegion()}</div>
+  const journey=jp && jpMode==='journey';
+  return `<section class="card plan-card" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i('route')}</span><div><h2>${replacement ? '修改提醒' : '設定行程'}</h2><p>${journey?'揀起點同終點，睇轉車站同乘車方向。':jp?'揀路線、上車站同落車站。':'先揀路線同車站，再設定提醒時間。'}</p></div></div>${switchRegion()}</div>
   ${replacement ? `<div class="inline-note edit-note">${i('info')}<span>確認新設定之前，香港倒數繼續運行。</span>${action('返回倒數','discard','','text-button')}</div>` : ''}
+  ${jp?`<div class="journey-options" role="group" aria-label="日本行程設定方式">${action('單線定位','jp-direct','','button '+(!journey?'primary':'secondary'),`aria-pressed="${!journey}"`)}${action('規劃轉車','jp-journey','','button '+(journey?'primary':'secondary'),`aria-pressed="${journey}"`)}</div>${journey?'<p class="journey-cover">轉車規劃現支援山手線、銀座線同丸之內線主線。其他路線可用單線定位。</p>':''}`:''}
+  ${journey?journeySetup()+'</section>':`
   <div class="form-step">${step('01','揀路線')}${chooser('route','搜尋路線或站名',line?`${lineName(line)} · ${company(line)}`:'','search',dataState !== 'ready')}
     ${dataState === 'failed' ? `<div class="field-message">未能載入站序。${action('再試一次','reload-data','','text-button')}</div>` : dataState === 'loading' ? '<p class="field-message">載入鐵路資料中…</p>' : line ? `<p class="field-hint">${i('info')} ${h(line.loop ? `${line.stops.length} 站環線` : `${stopName(line,0)} ↔ ${stopName(line,line.stops.length-1)}`)} · 站序不代表實際班次停站</p>` : `<div class="route-popular"><span class="tiny-label">常用路線</span><div class="chips">${entries.map(r => `<button type="button" class="chip" data-action="select-route" data-value="${h(r.id)}"><span class="chip-dot" style="--dot:${/^#[\da-f]{6}$/i.test(r.color || '') ? r.color : gradients[r.id] || '#648379'}"></span>${h(lineName(r))}</button>`).join('')}</div></div>`}</div>
   <div class="form-step">${step('02','揀上車站同落車站')}
@@ -121,7 +149,7 @@ function setup() {
     <div><label class="tiny-label" for="lead">提前幾耐提醒</label><select id="lead" class="full-select">${leadOptions.map(m=>`<option value="${m}" ${m===draft.lead?'selected':''}>${m === 0 ? '預計到站時間提醒' : `提前 ${m} 分鐘`}</option>`).join('')}</select></div></div>
     <p class="field-hint">${i('info')} 自行按車票或官方班次輸入；本站不提供即時到站時間。</p>
     <div class="time-preview" id="time-preview"></div>
-  </div><div class="form-actions"><p>${i('smartphone')} 操作期間建議保持頁面開啟。</p>${action('確認提醒','review','bell','button primary',!ready?'disabled':'')}</div>`}</section>`;
+  </div><div class="form-actions"><p>${i('smartphone')} 操作期間建議保持頁面開啟。</p>${action('確認提醒','review','bell','button primary',!ready?'disabled':'')}</div>`}</section>`}`;
 }
 function monitoring() {
   const t = trip!; const {from,to,r} = summary(t.draft);
@@ -131,18 +159,40 @@ function monitoring() {
     <div class="inline-note" id="sound-warning" ${done || !prefs.sound || soundReady()?'hidden':''}>${i('volume-2')}<span>重開或重新整理網頁後，可能需要再啟用提示聲。</span>${action('試聽並啟用','test','','text-button')}</div>
     <div class="monitor-bar">${action('修改提醒','edit','settings-2','button secondary')}${action(done?'完成行程':'取消提醒',done?'finish':'confirm-cancel',done?'check':'x',done?'button primary':'button outline-danger')}</div></section>`;
 }
+function onward(): TransferNotice|undefined {
+  const leg=tracking?.plan.legs[(tracking?.leg??0)+1];
+  if(leg)return {line:journeyLineName(leg.line),board:leg.stops[0],direction:legDirection(leg)};
+}
+function stripReading(r:Reading): RouteReading {
+  if(!tracking)return r;
+  const offset=tracking.map.offsets[tracking.leg];
+  return r.index<0?{index:-1,signal:r.signal,pendingFrom:offset}:{index:offset+r.index,signal:r.signal};
+}
+function stripEnd() {
+  if(tracking)return tracking.map.offsets[tracking.leg]+tracking.plan.legs[tracking.leg].stops.length-1;
+}
+function changeCard(s:LocationSession, next?:TransferNotice) {
+  if(!next||s.demo)return '';
+  const stop=s.tracker.stops.at(-1), different=stop?.name!==next.board.name;
+  return `<section class="journey-change" aria-label="下一次轉車"><h3>轉車站</h3>${stopLabel(stop)}<p>轉乘 <b>${h(next.line)}</b> · ${h(next.direction)}${different?`<br>請跟指示去 <b>${h(stationText(next.board))}</b> 上車。`:''}</p>${action('上車後開始下一段','journey-next','arrow-right','button secondary')}</section>`;
+}
 function gpsMarkup(s: LocationSession) {
-  return locationBody(s.tracker.stops,s.tracker.snapshot(),s.warning,s.demo,!s.demo && prefs.sound && !soundReady());
+  return locationBody(s.tracker.stops,s.tracker.snapshot(),s.warning,s.demo,!s.demo && prefs.sound && !soundReady(),onward(),tracking?.plan.legs.at(-1)?.stops.at(-1));
 }
 function gpsMonitoring() {
   const s=gps!;
   gpsRendered=gpsMarkup(s);
   const reading=s.tracker.snapshot();
+  const transfer=onward(), global=stripReading(reading), end=stripEnd();
   drawnSession=s;routeIndex=reading.index;routeSignal=reading.signal;
-  return `<section class="card monitor-card gps-monitor${s.demo?' gps-demo':''}" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i(s.demo?'train-front':'map-pin')}</span><div><h2>${s.demo?'山手線示範':'日本乘車定位'}</h2><p>${h(lineName(s.line))} · ${h(company(s.line))}</p></div></div></div>
+  const transferDemo=s.demo&&tracking;
+  const subtitle=transferDemo?`<p class="journey-segment">${h(journeyLineName(s.line))} · 第 ${transferDemo.leg+1} 段／共 ${transferDemo.plan.legs.length} 段</p>`:`<p>${h(tracking?journeyLineName(s.line):lineName(s.line))} · ${h(company(s.line))}</p>`;
+  return `<section class="card monitor-card gps-monitor${s.demo?' gps-demo':''}${transferDemo?' gps-transfer-demo':''}" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i(s.demo?'train-front':'map-pin')}</span><div><h2>${s.demo?(tracking?'東京轉車示範':'山手線示範'):'日本乘車定位'}</h2>${subtitle}</div></div></div>
     <div id="gps-live" role="status" aria-live="polite" class="sr-only"></div>
-    ${s.demo?`<div class="gps-status" data-level="warn"><strong>模擬位置・唔係真實定位</strong><p>每撳一次，前進一站。</p></div><div class="gps-demo-toolbar">${action('模擬下一站','demo-next','arrow-down','button primary',s.canSimulate?'':'disabled')}${action('由頭再試','demo-restart','','button secondary')}</div>`:'<div id="gps-warning">'+locationWarning(reading,s.warning,false)+'</div>'}
-    <div id="gps-route">${routeStrip(s.tracker.stops,reading,stopLabel,i)}</div>
+    ${tracking&&!s.demo?`<p class="journey-segment">第 ${tracking.leg+1} 段／共 ${tracking.plan.legs.length} 段 · ${h(legDirection(tracking.plan.legs[tracking.leg]))}</p>`:''}
+    ${s.demo?`<div class="gps-status" data-level="warn"><strong>模擬位置・唔係真實定位</strong>${transferDemo?'':'<p>每撳一次，前進一站。</p>'}</div><div class="gps-demo-toolbar">${action('模擬下一站','demo-next','arrow-down','button primary',s.canSimulate?'':`disabled${transfer?' hidden':''}`)}${transfer?action('模擬轉車','journey-next','arrow-right','button primary',s.canSimulate?'disabled hidden':''):''}${action('由頭再試','demo-restart','','button secondary')}</div>`:'<div id="gps-warning">'+locationWarning(reading,s.warning,false,transfer)+'</div>'}
+    ${changeCard(s,transfer)}
+    <div id="gps-route">${routeStrip(tracking?.map.stops??s.tracker.stops,global,stopLabel,i,tracking&&end!==undefined?{transfers:tracking.map.transfers,firstLine:journeyLineName(tracking.plan.legs[0].line),activeEnd:end}:undefined)}</div>
     <div id="gps-body">${gpsRendered}</div>
     <div class="monitor-bar gps-actions">${s.demo?'':action('重新定位','restart-gps','map-pin','button secondary')}${s.demo?'':action('試聽提示','test','volume-2','button secondary')}${action(s.demo?'離開示範':'結束定位','stop-gps','x','button outline-danger')}</div>
     ${s.demo?'':'<p class="gps-setup-note">請保持頁面開啟。鎖屏、切換分頁或隧道內未必有定位或提醒。</p>'}</section>`;
@@ -156,34 +206,44 @@ function refreshGPS(s: LocationSession,r?: Reading) {
   }
   const nextButton=document.querySelector<HTMLButtonElement>('[data-action="demo-next"]');
   if(nextButton)nextButton.disabled=!s.canSimulate;
+  const switchButton=document.querySelector<HTMLButtonElement>('[data-action="journey-next"]');
+  if(s.demo&&switchButton){
+    const focus=document.activeElement===nextButton&&!s.canSimulate;
+    switchButton.disabled=s.canSimulate;switchButton.hidden=s.canSimulate;
+    if(nextButton)nextButton.hidden=!s.canSimulate;
+    if(focus)switchButton.focus({preventScroll:true});
+  }
   const reading=r ?? s.tracker.snapshot();
+  const transfer=onward(), global=stripReading(reading);
   const warning=document.querySelector<HTMLElement>('#gps-warning');
-  if(warning){const markup=locationWarning(reading,s.warning,false);if(markup!==warning.innerHTML)warning.innerHTML=markup;}
+  if(warning){const markup=locationWarning(reading,s.warning,false,transfer);if(markup!==warning.innerHTML)warning.innerHTML=markup;}
   const panel=document.querySelector<HTMLElement>('#gps-route');
   if(panel && (routeIndex!==reading.index || routeSignal!==reading.signal)){
-    drawRouteProgress(panel,reading);
+    drawRouteProgress(panel,global,stripEnd());
     // Keep manual browsing position on repeated or weaker fixes.
-    if(routeIndex!==reading.index)followRoute(panel,reading);
+    if(routeIndex!==reading.index)followRoute(panel,global);
     routeIndex=reading.index;routeSignal=reading.signal;
   }
   const live=document.querySelector<HTMLElement>('#gps-live');
   const station=stationText(s.tracker.stops[reading.index]);
-  const visibleNotice=reading.signal==='confirmed' && s.warning ? alertLine(s.warning): '';
+  const visibleNotice=reading.signal==='confirmed' && s.warning ? alertLine(s.warning,transfer): '';
   const status=reading.signal==='confirmed'?`${visibleNotice ? visibleNotice+'。' : ''}附近車站：${station}`:document.querySelector('.gps-status strong')?.textContent || '';
   if(live && live.textContent!==status)live.textContent=status;
   if(reading.signal==='denied' || reading.signal==='unsupported')updateWake();
   if(!r?.alert || s.demo || document.hidden)return;
   const destination=stationText(s.tracker.stops.at(-1));
-  const title=`${alertLine(r.alert)}：${destination}`;
+  const title=`${alertLine(r.alert,transfer)}：${destination}`;
+  const detail=transfer?`請對照站牌，轉乘${transfer.line}，${transfer.direction}。`:'請對照車內顯示或站牌。';
   if(prefs.sound)playSound();
   if(prefs.vibration)vibrate();
-  if(prefs.voice)say(`${title}。請對照車內顯示或站牌。`);
-  void notify(title,'按手機位置配對站序，唔代表列車已停站。',`railmate-location-${formatKey(s.draft)}`);
+  if(prefs.voice)say(`${title}。${detail}`);
+  void notify(title,`${transfer?detail:''}按手機位置配對站序，唔代表列車已停站。`,`railmate-location-${formatKey(s.draft)}`);
 }
-function startGPS(demo: boolean) {
-  const d: Draft=demo?{...newDraft(),routeId:'x9042',from:0,to:4}:draft;
+function startGPS(demo: boolean, plan?:JourneyPlan, leg=0) {
+  const d: Draft=plan?.legs[leg]?.draft??(demo?{...newDraft(),routeId:'x9042',from:0,to:4}:draft);
   const line=routeById(d.routeId), points=locationPoints(line,d);
-  if(!line || !points || (!demo && line.loop && !directionChosen))return;
+  if(!line || !points || (!plan && !demo && line.loop && !directionChosen))return;
+  tracking=plan?{plan,leg,map:journeyMap(plan)}:undefined;
   let s: LocationSession;
   s=new LocationSession({...d},line,points,demo,r=>refreshGPS(s,r));
   gps?.clear();gps=s;
@@ -191,21 +251,20 @@ function startGPS(demo: boolean) {
     replacement=null;
     if(trip || savedTrip()?.draft.region==='jp'){trip=null;write(activeKey,null);}
     if(prefs.sound)void unlockSound().then(()=>refreshGPS(s));
-    jpRecent=[{...newDraft(),routeId:d.routeId,from:d.from,to:d.to,direction:d.direction},...jpRecent.filter(j=>formatKey(j)!==formatKey(d))].slice(0,6);
-    write(jpRecentKey,jpRecent);
+    if(!plan){jpRecent=[{...newDraft(),routeId:d.routeId,from:d.from,to:d.to,direction:d.direction},...jpRecent.filter(j=>formatKey(j)!==formatKey(d))].slice(0,6);write(jpRecentKey,jpRecent);}
   }
   page='plan';repaint(demo?'[data-action="demo-next"]':'[data-action="stop-gps"]');
   if(demo)s.simulate();else if(document.hidden)s.pause();else s.open(true);
   updateWake();document.querySelector('.monitor-card')?.scrollIntoView({block:'start',behavior:'instant'});
 }
 function stopGPS() {
-  const demo=gps?.demo;gps?.clear();gps=null;
-  if(demo){const url=new URL(location.href);if(url.searchParams.get('demo')==='yamanote'){url.searchParams.delete('demo');history.replaceState(history.state,'',url);}}
-  page='plan';repaint(demo?'[data-action="demo"]':'[data-action="start-gps"]');updateWake();
+  const demo=gps?.demo, journey=Boolean(tracking);gps?.clear();gps=null;tracking=undefined;
+  if(demo){const url=new URL(location.href);if(['yamanote','transfer'].includes(url.searchParams.get('demo')??'')){url.searchParams.delete('demo');history.replaceState(history.state,'',url);}}
+  page='plan';repaint(`[data-action="${journey?(demo?'journey-demo':'journey-start'):demo?'demo':'start-gps'}"]`);updateWake();
   if(!demo)toast('已結束本次定位。');
 }
 function useRecent(prev: Draft) {
-  gps?.clear();gps=null;
+  gps?.clear();gps=null;tracking=undefined;jpMode='direct';
   draft=prev.region==='jp'?{...newDraft(),routeId:prev.routeId,from:prev.from,to:prev.to,direction:prev.direction}:{...prev,clock:prev.mode==='clock'?'':prev.clock};
   directionChosen=prev.region==='jp';replacement=trip?.id ?? null;page='plan';
   repaint();updateWake();document.querySelector('.plan-card')?.scrollIntoView({block:'nearest'});
@@ -230,7 +289,7 @@ function frame() {
   <footer class="wrap foot"><div><strong>到站提醒 <span>RAILMATE</span></strong><p>非鐵路營運商官方服務 · 不提供即時班次</p></div><div><button type="button" class="text-button" data-action="help">使用說明與資料來源 ${i('arrow-up-right')}</button><span class="foot-sep"></span><a href="${OLD}" target="_blank" rel="noopener">原有網站 ${i('arrow-up-right')}</a></div></footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div><dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>`;
   const panel=document.querySelector<HTMLElement>('#gps-route');
-  if(panel && gps)followRoute(panel,gps.tracker.snapshot());
+  if(panel && gps)followRoute(panel,stripReading(gps.tracker.snapshot()));
   updateReadouts();
 }
 function updateReadouts() {
@@ -276,7 +335,11 @@ function closeModal() {
 }
 function results() {
  const list=document.querySelector('#picker-results'); if(!list || !pickerMode)return;
- if(pickerMode==='route') {
+ if(pickerMode==='journey-from'||pickerMode==='journey-to'){
+  const key=pickerMode==='journey-from'?'from':'to', other=key==='from'?'to':'from';
+  const hits=network.stations.filter(entry=>entry.id!==endpoints[other]&&(!pickerQuery||stopSearch(entry.stop,pickerQuery)));
+  list.innerHTML=hits.length?`<p class="results-count">${hits.length} 個候選站</p>${hits.slice(0,selectedCount).map(entry=>`<button type="button" class="result-row" data-action="select-journey-${key}" data-value="${h(entry.id)}"><span class="line-copy"><strong>${stopLabel(entry.stop)}</strong><small>${h(entry.lines.map(journeyLineName).join(' · '))}</small></span>${i('chevron-right','end-icon')}</button>`).join('')}${hits.length>selectedCount?action('查看更多車站','more','chevron-down','button secondary full'):''}`:'<p class="no-results">支援路線入面搵唔到呢個站。</p>';
+ }else if(pickerMode==='route') {
   const regionRoutes=routes.filter(r=>r.region===draft.region);
   const hits=regionRoutes.filter(r=>!pickerQuery || routeSearch({...r,aliases:[...(r.aliases || []),lineName(r),company(r)]},pickerQuery));
   const ordering=popular[draft.region]; const rank=(r: RailRoute) => {const n=ordering.indexOf(r.id);return n===-1?99:n;};
@@ -290,9 +353,9 @@ function results() {
   list.innerHTML=hits.length?`<p class="results-count">${h(lineName(line))} · ${hits.length} 個候選站</p>${hits.slice(0,selectedCount).map(n=>`<button type="button" class="result-row" data-action="select-${k}" data-value="${n}"><span class="number-dot">${String(n+1).padStart(2,'0')}</span><span class="line-copy"><strong>${stopLabel(line.stops[n])}</strong><small>${k==='to'&&!line.loop ? `往 ${h(stopName(line,n>draft.from?line.stops.length-1:0))} 方向` : h(lineName(line))}</small></span>${i(draft[k]===n?'check':'chevron-right','end-icon')}</button>`).join('')}${hits.length>selectedCount?action('查看更多車站','more','chevron-down','button secondary full'):''}`:'<p class="no-results">搵唔到符合嘅車站。請試另一個字。</p>';
  }
 }
-function openPicker(k: 'route'|'from'|'to') {
+function openPicker(k: NonNullable<typeof pickerMode>) {
  pickerMode=k; pickerQuery=''; selectedCount=35;
- const title={route:'搜尋路線或站名',from:'揀上車站',to:'揀落車站'};
+ const title={route:'搜尋路線或站名',from:'揀上車站',to:'揀落車站','journey-from':'揀起點','journey-to':'揀終點'};
  modal(title[k],k==='route'?`${regionName[draft.region]}鐵路`:'沿線選站',`<label class="picker-search">${i('search')}<input id="picker-query" type="search" autocomplete="off" placeholder="${k==='route'?'例如 山手線、東京、JR':'輸入車站名稱'}" aria-label="${title[k]}"></label><div class="picker-results" id="picker-results" aria-label="搜尋結果"></div>`,'picker-modal');
  results(); document.querySelector<HTMLInputElement>('#picker-query')?.focus();
 }
@@ -316,11 +379,16 @@ async function loadData() {
  try {
   const resp=await fetch(`${import.meta.env.BASE_URL}rail-data.json`); if(!resp.ok)throw new Error('data unavailable');
   const payload: unknown = await resp.json(); if(!Array.isArray(payload)||!payload.length)throw new Error('invalid data');
-  routes=payload as RailRoute[]; dataState='ready';
+  routes=payload as RailRoute[]; network=journeyNetwork(routes);dataState='ready';
  } catch{dataState='failed';}
  if(!document.querySelector<HTMLDialogElement>('#modal')?.open){
-  if(dataState==='ready' && !gps && !(trip && !trip.result) && new URLSearchParams(location.search).get('demo')==='yamanote')startGPS(true);
-  else repaint();
+  const demo=new URLSearchParams(location.search).get('demo');
+  if(dataState==='ready'&&!gps&&!(trip&&!trip.result)){
+    if(demo==='yamanote'){startGPS(true);return;}
+    const sample=demo==='transfer'?journeyDemo(network):undefined;
+    if(sample){jpMode='journey';startGPS(true,sample);return;}
+  }
+  repaint();
  }
 }
 async function testSound() {
@@ -411,10 +479,36 @@ app.addEventListener('click',async e=>{
    else startGPS(false);
    break;
   case 'confirm-gps':closeModal();startGPS(false);break;
+  case 'jp-direct':case 'jp-journey':jpMode=a==='jp-direct'?'direct':'journey';repaint(`[data-action="${a}"]`);break;
+  case 'pick-journey-from':openPicker('journey-from');break;
+  case 'pick-journey-to':openPicker('journey-to');break;
+  case 'select-journey-from':case 'select-journey-to':{
+   const key=a==='select-journey-from'?'from':'to',other=key==='from'?'to':'from';
+   if(!network.station(v)||endpoints[other]===v)break;
+   endpoints[key]=v;planned=network.plan(endpoints.from,endpoints.to);
+   closeModal();repaint(planned?'[data-action="journey-start"]':`[data-action="pick-journey-${other}"]`);break;
+  }
+  case 'journey-swap':[endpoints.from,endpoints.to]=[endpoints.to,endpoints.from];planned=network.plan(endpoints.from,endpoints.to);repaint();break;
+  case 'journey-start':
+   if(!planned)break;
+   if(trip&&!trip.result)modal('改用日本定位？','今次香港倒數會結束','<p class="dialog-copy">只能同時運行一個正式行程。開始日本定位後，香港倒數唔會再提示。</p>'+`<div class="modal-actions">${action('返回','close','','button secondary')}${action('開始行程定位','confirm-journey','map-pin','button primary')}</div>`);
+   else startGPS(false,planned);
+   break;
+  case 'confirm-journey':if(planned){closeModal();startGPS(false,planned);}break;
+  case 'journey-demo':{const sample=journeyDemo(network);if(sample)startGPS(true,sample);break;}
+  case 'journey-next':{
+   if(!gps||!tracking||!onward())break;
+   gps.check();
+   const current=gps.tracker.snapshot();
+   if(gps.demo || (current.signal==='confirmed'&&current.index===gps.tracker.stops.length-1)){startGPS(gps.demo,tracking.plan,tracking.leg+1);break;}
+   modal('已經轉車上咗車？','開始下一段','<p class="dialog-copy">未收到轉車站嘅可靠定位。如果你已經對照站牌、確認下一條線同方向，可以手動開始下一段。</p>'+`<div class="modal-actions">${action('繼續睇今段','close','','button secondary')}${action('已上車，開始下一段','confirm-journey-next','arrow-right','button primary')}</div>`);
+   break;
+  }
+  case 'confirm-journey-next':if(gps&&tracking&&onward()){closeModal();startGPS(gps.demo,tracking.plan,tracking.leg+1);}break;
   case 'demo':startGPS(true);break;
   case 'demo-next':gps?.simulate();break;
-  case 'demo-restart':if(gps?.demo)startGPS(true);break;
-  case 'rail-focus':if(gps)followRoute(app,gps.tracker.snapshot(),true);break;
+  case 'demo-restart':if(gps?.demo)startGPS(true,tracking?.plan);break;
+  case 'rail-focus':followRoute(app,gps?stripReading(gps.tracker.snapshot()):{index:-1,signal:'waiting'},true);break;
   case 'restart-gps':gps?.open(true);updateWake();break;
   case 'stop-gps':stopGPS();break;
   case 'recent':navTo('recent');break;
