@@ -51,8 +51,8 @@ function updateMapViewControls() {
   if (fullscreenButton) {
     const on = document.body.classList.contains('map-fullscreen');
     fullscreenButton.innerHTML = on ? mapControlIcons.collapse : mapControlIcons.expand;
-    fullscreenButton.setAttribute('aria-label', on ? '退出全畫面' : '進入全畫面');
-    fullscreenButton.setAttribute('title', on ? '退出全畫面' : '進入全畫面');
+    fullscreenButton.setAttribute('aria-label', on ? '顯示搜尋和地圖選項' : '收起地圖選項，放大地圖');
+    fullscreenButton.setAttribute('title', on ? '顯示搜尋和地圖選項' : '收起地圖選項，放大地圖');
     fullscreenButton.setAttribute('aria-pressed', String(on));
   }
 
@@ -182,7 +182,6 @@ function closePrefectureList() {
   if (!list || !toggle) return;
   list.hidden = true;
   toggle.setAttribute('aria-expanded', 'false');
-  document.body.classList.remove('map-secondary-open');
 }
 
 function showPrefecture(prefecture) {
@@ -217,11 +216,10 @@ function setupPrefectureList() {
   toggle.addEventListener('click', () => {
     const open = list.hidden;
     list.hidden = !open;
-    document.body.classList.toggle('map-secondary-open', open);
     toggle.setAttribute('aria-expanded', String(open));
   });
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('.prefecture-picker') && !event.target.closest('#prefecture-more')) closePrefectureList();
+    if (!event.target.closest('.prefecture-picker')) closePrefectureList();
   });
 }
 
@@ -298,7 +296,7 @@ function syncLineListButton() {
   const button = $('line-list-toggle');
   if (!button) return;
   button.setAttribute('aria-expanded', String(lineListOpen));
-  button.textContent = lineListOpen ? '收起沿線站' : '沿線站';
+  button.textContent = lineListOpen ? '收起車站清單' : '列出沿線車站';
 }
 
 function setLineListOpen(open) {
@@ -345,6 +343,7 @@ function renderLinePanel() {
       || originRoutes[0];
   }
   panel.hidden = false;
+  $('line-panel-summary').textContent = origin ? '起站沿線站' : '路線／沿線站';
   const chooser = $('line-chooser');
   chooser.replaceChildren();
   for (const route of originRoutes) {
@@ -357,9 +356,11 @@ function renderLinePanel() {
   chooser.value = activeRoute.id;
   const pickOriginHint = !origin && selectionPurpose === 'origin'
     ? originRoutes.length > 1
-      ? '先揀路線，再按「設為起站」。'
-      : '按「設為起站」，再揀下一站。'
-    : '點地圖揀下一站。';
+      ? '先選這站的路線，再設為起站。'
+      : '設好起站後，可在此查看同線車站。'
+    : origin
+      ? '可查看沿線車站，亦可直接搜尋或點地圖。'
+      : '選好路線後可查看沿線車站；也可直接搜尋或點地圖。';
   $('line-panel-hint').textContent = pickOriginHint;
   $('station-search').placeholder = '站名，例如 新宿';
   syncLineListButton();
@@ -374,18 +375,27 @@ function updateSelection() {
   $('origin-label').hidden = !origin && !fixedOriginName;
   $('origin-label').textContent = fixedOriginName ? `${needsOriginConfirmation && !originConfirmed ? '待確認車票起站地點' : '車票起站'}：${fixedOriginName}` : origin ? `起站：${origin.name}` : '';
   $('pick-origin').hidden = !!fixedOriginName && (!needsOriginConfirmation || originConfirmed);
-  $('pick-origin').textContent = fixedOriginName ? '確認這個起站' : '設為起站';
+  $('pick-origin').hidden ||= !picked;
+  $('pick-origin').textContent = fixedOriginName
+    ? '確認這個起站'
+    : origin && selectionPurpose === 'origin' ? '改設為起站' : '設為起站';
   $('pick-origin').disabled = !picked || !!(fixedOriginName && picked.name !== fixedOriginName);
-  $('pick-destination').textContent = selectionPurpose === 'origin' ? '確認起站及落車站' : '選為落車站';
+  $('pick-destination').hidden = !picked || (selectionPurpose === 'origin' && !origin)
+    || (needsOriginConfirmation && !originConfirmed);
+  $('pick-destination').textContent = selectionPurpose === 'origin' && origin ? '確認起站及落車站' : '選為落車站';
   $('pick-destination').disabled = !picked || (selectionPurpose === 'origin' && !origin) || !!(origin && picked.id === origin.id) || (needsOriginConfirmation && !originConfirmed);
+  $('pick-actions').hidden = !picked || ($('pick-origin').hidden && $('pick-destination').hidden);
   $('origin-view').hidden = !origin;
   document.body.classList.toggle('station-selected', !!picked);
+  document.body.classList.toggle('has-origin', !!origin || !!fixedOriginName);
   syncSearchSelection();
+  requestAnimationFrame(() => map?.invalidateSize({ pan: false }));
 }
 
 function selectPoint(point, move = false, keepResults = false) {
   picked = point;
   pickedRoute = null;
+  $('line-panel').open = false;
   if (!keepResults) {
     $('search-results').hidden = true;
     $('station-search').blur();
@@ -901,6 +911,7 @@ $('station-search').addEventListener('focus', () => {
   if ($('station-search').value.trim() || lineListOpen) showSearch();
 });
 $('line-list-toggle').addEventListener('click', () => setLineListOpen(!lineListOpen));
+$('line-panel').addEventListener('toggle', () => requestAnimationFrame(() => map?.invalidateSize({ pan: false })));
 setupPrefectureList();
 $('origin-view').addEventListener('click', () => { if (origin) map.setView([origin.lat, origin.lng], 14); });
 $('show-tracks').addEventListener('change', renderTracks);
@@ -931,6 +942,7 @@ $('pick-origin').addEventListener('click', () => {
   originConfirmed = !!fixedOriginName;
   picked = null;
   pickedRoute = null;
+  $('line-panel').open = false;
   activeRoute = null;
   $('station-search').value = '';
   updateSelection();
@@ -973,15 +985,6 @@ $('geometry-source').addEventListener('change', (event) => {
 });
 
 $('share-map').addEventListener('click', () => { void shareMap(); });
-$('prefecture-more').addEventListener('click', () => {
-  const list = $('prefecture-list');
-  const toggle = $('prefecture-toggle');
-  if (!list.hidden) { closePrefectureList(); document.body.classList.remove('map-secondary-open'); return; }
-  document.body.classList.add('map-secondary-open');
-  list.hidden = false;
-  toggle.setAttribute('aria-expanded', 'true');
-  list.querySelector('button')?.focus();
-});
 $('locate').addEventListener('click', () => {
   if (!map || locating) return;
   if (!navigator.geolocation) { status('這個瀏覽器不能定位；可選都道府縣或拖動地圖。'); return; }

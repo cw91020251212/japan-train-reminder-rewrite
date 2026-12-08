@@ -254,16 +254,6 @@ button { background: #fff; color: #2b4564; border-color: #c3d1ee; }
   text-decoration: none;
   white-space: nowrap;
 }
-body.map-fullscreen:not(.embedded) .tools { display: block; padding-bottom: 4px; }
-body.map-fullscreen:not(.embedded) .tools > :not(.standalone) { display: none !important; }
-body.map-fullscreen:not(.embedded) .standalone { margin-bottom: 0; }
-body.map-fullscreen:not(.embedded) .standalone h1 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
 
 .prefecture-picker { position: relative; flex: 1 1 180px; min-width: 180px; }
 #places #prefecture-toggle {
@@ -347,24 +337,9 @@ body { height: 100%; max-height: 100%; }
 #line-panel-hint { margin: 2px 0 0; font-size: 13px; line-height: 1.3; }
 .geometry-controls { margin-top: 4px; padding: 4px 8px; }
 .geometry-controls select { min-height: 36px; font-size: 15px; }
-/* The line panel floats on the map so choosing a station does not change the map's height. */
-#line-panel {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  top: calc(100% + 6px);
-  z-index: 6;
-  box-shadow: 0 4px 14px rgba(36, 52, 92, .16);
-}
 #map-status { height: 1.4em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .selection #selected-name,
 .selection #selected-name:empty { display: block; min-height: 22px; }
-#origin-label,
-#origin-label[hidden] { display: block !important; visibility: hidden; min-height: 16px; }
-#origin-label:not([hidden]) { visibility: visible; }
-.destination-line,
-.destination-line[hidden] { display: flex !important; visibility: hidden; min-height: 32px; }
-.destination-line:not([hidden]) { visibility: visible; }
 
 /* Compact map-picker hierarchy: keep controls readable without consuming map area. */
 html, body { width: 100%; height: 100%; min-height: 0; }
@@ -382,17 +357,9 @@ body { height: 100dvh; max-height: 100dvh; }
 .geometry-controls select { min-height: 38px; flex: 1; padding: 5px 9px; font-size: 15px; }
 .geometry-controls p { font-size: 13px; }
 #map-status { min-height: 0; height: 0; margin: 0; padding: 0; font-size: 13px; }
-.line-panel { left: 8px; right: 8px; top: calc(100% + 6px); }
 #search-results { top: calc(100% + 4px); }
 #map { min-height: 0; flex: 1 1 0; }
 .selection { display: none; }
-body.station-selected .selection { display: block; max-height: 32dvh; overflow-y: auto; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); }
-.selection #selected-name { min-height: 0; font-size: 16px; line-height: 1.3; }
-#origin-label, #origin-label[hidden] { min-height: 0; margin: 0; font-size: 13px; }
-.destination-line, .destination-line[hidden] { min-height: 0; margin-top: 4px; }
-.destination-line select { min-height: 36px !important; }
-.pick-actions { gap: 8px; margin-top: 7px; }
-.pick-actions button { min-height: 44px; font-size: 14px; }
 .map-more { margin-top: 6px; font-size: 14px; }
 .map-more summary { min-height: 38px; display: inline-flex; align-items: center; cursor: pointer; }
 .more-content { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 3px 0 7px; }
@@ -402,7 +369,6 @@ body.station-selected .selection { display: block; max-height: 32dvh; overflow-y
 .more-content label { min-height: 38px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
 .more-content input { width: 18px; height: 18px; min-height: 0; }
 .map-attribution { flex-basis: 100%; color: #4f6070; font-size: 12px; line-height: 1.4; }
-#places { display: none; }
 .prefecture-picker { min-width: 0; }
 .leaflet-control-zoom { border-radius: 11px !important; }
 .leaflet-control-zoom a { width: 40px !important; height: 40px !important; line-height: 38px !important; }
@@ -415,7 +381,7 @@ body.station-selected .selection { display: block; max-height: 32dvh; overflow-y
 .leaflet-bottom.leaflet-right { padding-bottom: 5px; padding-right: 3px; }
 .leaflet-control-attribution { max-width: min(78vw, 430px); padding: 2px 5px !important; background: #ffffffdc !important; font-size: 11px !important; }
 body.map-fullscreen .tools { display: block; padding-bottom: 2px; }
-body.map-fullscreen:not(.embedded) .tools > :not(.header-row) { display: none !important; }
+body.map-fullscreen .tools > :not(.header-row) { display: none !important; }
 body.map-fullscreen:not(.embedded) .header-row .standalone h1 { display: none; }
 @media (min-width: 700px) {
   .tools { padding-left: 18px; padding-right: 18px; }
@@ -430,9 +396,6 @@ body.map-fullscreen:not(.embedded) .header-row .standalone h1 { display: none; }
   #search-form button { padding-left: 9px; padding-right: 9px; }
   .selection { padding-left: 9px; padding-right: 9px; }
 }
-#places.map-secondary-open { display: flex; position: absolute; z-index: 10; top: 8px; left: 8px; right: 8px; padding: 8px; border: 1px solid #c3d1ee; border-radius: 14px; background: #fffffffa; box-shadow: 0 4px 16px #172c2630; }
-#places.map-secondary-open .prefecture-picker { flex: 1; }
-#places.map-secondary-open #origin-view { display: inline-flex; align-items: center; }
 /* Keep loading, location, and data errors visible without reserving a large banner. */
 #map-status { height: auto; min-height: 17px; margin: 2px 0 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
@@ -441,3 +404,63 @@ body.embedded .header-row { grid-template-columns: minmax(0, 1fr); }
 body.wrapper-back .header-row { padding-left: 48px; }
 
 #map-status { white-space:normal; overflow:visible; font-size:14px; }
+
+/* Keep selection controls compact; reveal route tools only when the user asks. */
+.selection { display:none; flex:0 0 auto; max-height:min(38dvh, 320px); overflow-y:auto; padding:8px 12px max(8px, env(safe-area-inset-bottom)); }
+body.station-selected .selection, body.has-origin .selection { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.selection #origin-label, .selection #origin-label[hidden] { display:block; flex:1 1 100%; min-height:0; margin:0; font-size:13px; line-height:1.3; }
+.selection #origin-label[hidden] { display:none !important; visibility:visible; }
+.selection #selected-name:empty { display:none !important; min-height:0; }
+.selection #selected-name:not(:empty) { display:block; flex:1 1 100%; min-height:0; font-size:16px; line-height:1.3; }
+.destination-line[hidden] { display:none !important; min-height:0; margin:0; }
+.destination-line:not([hidden]) { display:flex; flex:1 1 100%; min-height:0; margin-top:0; }
+.pick-actions { display:flex; flex:1 1 100%; gap:8px; margin:0; }
+.pick-actions[hidden], .pick-actions button[hidden] { display:none !important; }
+.pick-actions button { min-height:44px; font-size:15px; }
+
+#line-panel { position:static; inset:auto; z-index:auto; flex:1 1 100%; min-width:0; margin:0; padding:0; border:0; background:transparent; box-shadow:none; }
+#line-panel[hidden] { display:none !important; }
+#line-panel > summary { display:flex; align-items:center; min-height:38px; padding:5px 10px; border:1px solid #cbd3f2; border-radius:10px; background:#f3f5ff; color:#4c5ba8; font-size:14px; font-weight:700; cursor:pointer; list-style:none; }
+#line-panel > summary::-webkit-details-marker { display:none; }
+#line-panel > summary::after { content:"⌄"; margin-left:auto; font-size:18px; }
+#line-panel[open] > summary::after { content:"⌃"; }
+.line-panel-content { margin-top:5px; padding:7px 8px; border:1px solid #ccd2ef; border-radius:10px; background:linear-gradient(115deg,#eff3ff,#f8f0ff); }
+.line-panel-head { flex-wrap:wrap; justify-content:flex-start; }
+.line-panel-head strong { flex:0 0 auto; color:#55529d; font-size:14px; }
+.line-panel-head #line-list-toggle { min-height:40px; padding:5px 10px; font-size:14px; }
+#line-chooser { flex:1 1 160px; min-height:40px; max-width:none; font-size:14px; }
+#line-panel-hint { margin-top:4px; font-size:13px; line-height:1.35; }
+
+/* More options expands in the header; no extra intermediate location panel. */
+#places { display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:center; gap:8px; width:100%; overflow:visible; margin:0; padding:0; }
+#places .prefecture-picker { flex:1 1 180px; min-width:180px; }
+#places #prefecture-toggle { width:100%; min-height:42px; padding:7px 10px; font-size:15px; }
+#places #origin-view { min-height:42px; padding:7px 10px; font-size:14px; }
+#places .prefecture-list { z-index:20; }
+#prefecture-list[hidden] { display:none !important; }
+
+body.station-selected .selection, body.has-origin .selection { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 8px; }
+.selection #line-panel, .selection #origin-label, .selection .destination-line { grid-column:1 / -1; }
+.selection #selected-name:not(:empty) { grid-column:1; flex:none; width:auto; }
+.selection .pick-actions { grid-column:2; flex:none; width:auto; max-width:100%; justify-self:end; flex-wrap:wrap; }
+.selection .pick-actions button { flex:1 1 auto; min-width:104px; padding-left:10px; padding-right:10px; }
+body.station-selected:not(.has-origin) .selection { grid-template-columns:minmax(0,1fr) auto auto; gap:6px; }
+body.station-selected:not(.has-origin) .selection #line-panel { grid-column:2; flex:none; }
+body.station-selected:not(.has-origin) .selection #line-panel[open] { grid-column:1 / -1; }
+body.station-selected:not(.has-origin) .selection .pick-actions { grid-column:3; }
+body.station-selected:not(.has-origin) .selection #line-panel,
+body.station-selected:not(.has-origin) .selection #selected-name,
+body.station-selected:not(.has-origin) .selection .pick-actions { grid-row:1; }
+body.station-selected:not(.has-origin) .selection #line-panel[open] { grid-row:1; }
+body.station-selected:not(.has-origin) .selection #line-panel[open] ~ #selected-name,
+body.station-selected:not(.has-origin) .selection #line-panel[open] ~ .pick-actions { grid-row:2; }
+body.has-origin:not(.station-selected) .selection { grid-template-columns:minmax(0,1fr) auto; }
+body.has-origin:not(.station-selected) .selection #origin-label { grid-column:1; }
+body.has-origin:not(.station-selected) .selection #line-panel { grid-column:2; flex:none; }
+body.has-origin:not(.station-selected) .selection #origin-label,
+body.has-origin:not(.station-selected) .selection #line-panel { grid-row:1; }
+#line-panel > summary { font-size:13px; }
+
+@media (min-width:700px) {
+  .selection { max-height:min(30dvh, 320px); padding-left:18px; padding-right:18px; }
+}
