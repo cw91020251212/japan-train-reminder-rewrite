@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {stopProgress,stopTags,routeStrip} from '../src/route-strip.ts';
+import {stopProgress,stopTags,routeCount,routeStrip} from '../src/route-strip.ts';
 import {newDraft,routeSlice,type RailRoute} from '../src/core.ts';
 
 test('未定位時只標記上車站，不標記目前或下一站',()=>{
@@ -25,4 +25,20 @@ test('環線反向跨越列表頭尾：圖上完整保留所選順序，沒有�
  assert.deepEqual([...markup.matchAll(/<b>(.*?)<\/b>/g)].map(m=>m[1]),['乙','甲','戊','丁']);
  assert.equal((markup.match(/aria-current="location"/g)||[]).length,1);
  assert.equal((markup.match(/data-destination="true"/g)||[]).length,1);
+});
+
+test('站數包含兩端；只有長路段才開啟圖內直向捲動',()=>{
+ assert.equal(routeCount(2),'全段 2 站 · 冇中途站');
+ assert.equal(routeCount(5),'全段 5 站 · 中途 3 站');
+ const stops=['甲','乙','丙','丁','戊','己','庚'].map(name=>({name}));
+ const reading={index:1,signal:'confirmed'} as const;
+ assert.equal(stopTags(0,5,reading),'已過 · 上車站');
+ const short=routeStrip(stops.slice(0,5),reading,s=>s.name,()=> '');
+ assert.match(short,/全段 5 站 · 中途 3 站/);
+ assert.equal((short.match(/class="route-strip-stop"/g)||[]).length,5);
+ assert.doesNotMatch(short,/route-strip-scroll|rail-focus/);
+ const long=routeStrip(stops,reading,s=>s.name,()=> '');
+ assert.match(long,/route-strip-scroll/);
+ assert.match(long,/返定位站/);
+ assert.equal((long.match(/class="route-strip-stop"/g)||[]).length,7);
 });

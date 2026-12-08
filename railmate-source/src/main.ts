@@ -1,9 +1,9 @@
 import './style.css';
 import './large-type.css';
 import './route-strip.css';
-import {routeStrip,routeWindow,routeControls,drawRouteProgress,followRoute,turnRoutePage} from './route-strip.ts';
+import {routeStrip,routeWindow,drawRouteProgress,followRoute} from './route-strip.ts';
 import {LocationSession, locationPoints} from './location-session.ts';
-import {alertLine, locationBody, stopLabel, esc as h} from './location-view.ts';
+import {alertLine, locationBody, locationWarning, stopLabel, esc as h} from './location-view.ts';
 import {stationText, type Reading} from './location.ts';
 import {icon as i} from './icons.ts';
 import {countdown, defaultPrefs, estimate, isDraft, newDraft, pendingOutcome, regionName, regionTime, routeSearch, routeSlice, stateAt, stationChoices, stopSearch, timedLabel, toClock, travelDirection, validRegion, type Draft, type RailRoute, type Region, type Trip} from './core.ts';
@@ -139,10 +139,10 @@ function gpsMonitoring() {
   gpsRendered=gpsMarkup(s);
   const reading=s.tracker.snapshot();
   drawnSession=s;routeIndex=reading.index;routeSignal=reading.signal;
-  return `<section class="card monitor-card gps-monitor" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i('map-pin')}</span><div><h2>${s.demo?'山手線示範':'日本乘車定位'}</h2><p>${h(lineName(s.line))} · ${h(company(s.line))}</p></div></div></div>
+  return `<section class="card monitor-card gps-monitor${s.demo?' gps-demo':''}" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i(s.demo?'train-front':'map-pin')}</span><div><h2>${s.demo?'山手線示範':'日本乘車定位'}</h2><p>${h(lineName(s.line))} · ${h(company(s.line))}</p></div></div></div>
     <div id="gps-live" role="status" aria-live="polite" class="sr-only"></div>
+    ${s.demo?`<div class="gps-status" data-level="warn"><strong>模擬位置・唔係真實定位</strong><p>每撳一次，前進一站。</p></div><div class="gps-demo-toolbar">${action('模擬下一站','demo-next','arrow-down','button primary',s.canSimulate?'':'disabled')}${action('由頭再試','demo-restart','','button secondary')}</div>`:'<div id="gps-warning">'+locationWarning(reading,s.warning,false)+'</div>'}
     <div id="gps-route">${routeStrip(s.tracker.stops,reading,stopLabel,i)}</div>
-    ${s.demo?action('模擬下一站','demo-next','arrow-right','button primary full',s.canSimulate?'':'disabled'):''}
     <div id="gps-body">${gpsRendered}</div>
     <div class="monitor-bar gps-actions">${s.demo?'':action('重新定位','restart-gps','map-pin','button secondary')}${s.demo?'':action('試聽提示','test','volume-2','button secondary')}${action(s.demo?'離開示範':'結束定位','stop-gps','x','button outline-danger')}</div>
     ${s.demo?'':'<p class="gps-setup-note">請保持頁面開啟。鎖屏、切換分頁或隧道內未必有定位或提醒。</p>'}</section>`;
@@ -157,6 +157,8 @@ function refreshGPS(s: LocationSession,r?: Reading) {
   const nextButton=document.querySelector<HTMLButtonElement>('[data-action="demo-next"]');
   if(nextButton)nextButton.disabled=!s.canSimulate;
   const reading=r ?? s.tracker.snapshot();
+  const warning=document.querySelector<HTMLElement>('#gps-warning');
+  if(warning){const markup=locationWarning(reading,s.warning,false);if(markup!==warning.innerHTML)warning.innerHTML=markup;}
   const panel=document.querySelector<HTMLElement>('#gps-route');
   if(panel && (routeIndex!==reading.index || routeSignal!==reading.signal)){
     drawRouteProgress(panel,reading);
@@ -198,6 +200,7 @@ function startGPS(demo: boolean) {
 }
 function stopGPS() {
   const demo=gps?.demo;gps?.clear();gps=null;
+  if(demo){const url=new URL(location.href);if(url.searchParams.get('demo')==='yamanote'){url.searchParams.delete('demo');history.replaceState(history.state,'',url);}}
   page='plan';repaint(demo?'[data-action="demo"]':'[data-action="start-gps"]');updateWake();
   if(!demo)toast('已結束本次定位。');
 }
@@ -250,11 +253,11 @@ function updateReadouts() {
 function repaint(focus: string | null = null) {
  const active=document.activeElement as HTMLElement | null;
  const previous=drawnSession===gps?routeWindow(app):null;
- const left=previous?.scrollLeft;
+ const top=previous?.scrollTop;
  const desc=focus || (active?.dataset.action?`[data-action="${CSS.escape(active.dataset.action)}"]${active.dataset.value?`[data-value="${CSS.escape(active.dataset.value)}"]`:''}`:active?.id?`#${CSS.escape(active.id)}`:'');
  frame();
  const viewport=routeWindow(app);
- if(left!==undefined && viewport){viewport.scrollTo({left,behavior:'instant'});routeControls(app);}
+ if(top!==undefined && viewport)viewport.scrollTo({top,behavior:'instant'});
  if(desc) document.querySelector<HTMLElement>(desc)?.focus({preventScroll:true});
  else if(previous && previous===active)viewport?.focus({preventScroll:true});
 }
@@ -315,7 +318,10 @@ async function loadData() {
   const payload: unknown = await resp.json(); if(!Array.isArray(payload)||!payload.length)throw new Error('invalid data');
   routes=payload as RailRoute[]; dataState='ready';
  } catch{dataState='failed';}
- if(!document.querySelector<HTMLDialogElement>('#modal')?.open)repaint();
+ if(!document.querySelector<HTMLDialogElement>('#modal')?.open){
+  if(dataState==='ready' && !gps && !(trip && !trip.result) && new URLSearchParams(location.search).get('demo')==='yamanote')startGPS(true);
+  else repaint();
+ }
 }
 async function testSound() {
  const unlocked=await unlockSound();
@@ -387,10 +393,6 @@ app.addEventListener('change',e=>{
    if(key in defaultPrefs){prefs[key]=t.checked;write(prefsKey,prefs);if(key==='sound'&&t.checked)void unlockSound();updateWake();}
  }
 });
-app.addEventListener('scroll',e=>{
- if((e.target as HTMLElement).classList?.contains('route-strip-window'))routeControls(app);
-},true);
-window.addEventListener('resize',()=>routeControls(app));
 app.addEventListener('keydown', e=>{
  const keyboard=e as KeyboardEvent;
  if(keyboard.target instanceof HTMLInputElement && keyboard.target.id==='picker-query'){
@@ -411,9 +413,8 @@ app.addEventListener('click',async e=>{
   case 'confirm-gps':closeModal();startGPS(false);break;
   case 'demo':startGPS(true);break;
   case 'demo-next':gps?.simulate();break;
-  case 'rail-prev':turnRoutePage(app,-1);break;
-  case 'rail-next':turnRoutePage(app,1);break;
-  case 'rail-focus':if(gps)followRoute(app,gps.tracker.snapshot());break;
+  case 'demo-restart':if(gps?.demo)startGPS(true);break;
+  case 'rail-focus':if(gps)followRoute(app,gps.tracker.snapshot(),true);break;
   case 'restart-gps':gps?.open(true);updateWake();break;
   case 'stop-gps':stopGPS();break;
   case 'recent':navTo('recent');break;

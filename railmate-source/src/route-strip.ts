@@ -3,64 +3,66 @@ import {type Reading} from './location.ts';
 
 export type RouteReading = Pick<Reading,'signal'|'index'>;
 export type StopProgress = 'before'|'here'|'last'|'next'|'future'|'start';
+const ALL_VISIBLE_LIMIT=6;
 export function stopProgress(n: number, r: RouteReading): StopProgress {
-  if (r.index<0) return n===0?'start':'future';
-  if (n<r.index) return 'before';
-  if (n===r.index) return r.signal==='confirmed'?'here':'last';
-  if (n===r.index+1 && r.signal==='confirmed') return 'next';
+  if(r.index<0)return n===0?'start':'future';
+  if(n<r.index)return 'before';
+  if(n===r.index)return r.signal==='confirmed'?'here':'last';
+  if(n===r.index+1 && r.signal==='confirmed')return 'next';
   return 'future';
 }
 export function stopTags(n: number, size: number, r: RouteReading): string {
   const state=stopProgress(n,r);
-  const label=state==='here'?'附近車站':state==='last'?'上次確認站':state==='next'?'沿線下一站':n===0?'上車站':'';
-  return n===size-1 ? [label,'落車站'].filter(Boolean).join(' · ') : label;
+  const label=state==='here'?'附近車站':state==='last'?'上次確認站':state==='next'?'沿線下一站':state==='before'?'已過':'';
+  const endpoint=n===0?'上車站':n===size-1?'落車站':'';
+  return [label,endpoint].filter(Boolean).join(' · ');
+}
+export function routeCount(size: number): string {
+  const between=Math.max(0,size-2);
+  return `全段 ${size} 站 · ${between?`中途 ${between} 站`:'冇中途站'}`;
 }
 
 type StationLabel = (stop: Stop) => string;
 type Icon = (name: string) => string;
 export function routeStrip(stops: readonly Stop[], r: RouteReading, label: StationLabel, icon: Icon): string {
-  const list=stops.map((stop,n)=>`<li class="route-strip-stop" data-progress="${stopProgress(n,r)}"${n===stops.length-1?' data-destination="true"':''}${stopProgress(n,r)==='here'?' aria-current="location"':''}><span class="route-strip-node" aria-hidden="true"><span class="route-strip-glyph" data-route-glyph="location">${icon('locate-fixed')}</span><span class="route-strip-glyph" data-route-glyph="destination">${icon('map-pin')}</span></span><div class="route-strip-label">${label(stop)}<span class="route-strip-tag">${stopTags(n,stops.length,r)}</span></div></li>`).join('');
-  return `<section class="route-strip" aria-labelledby="ride-route-title"><div class="route-strip-head"><h3 id="ride-route-title">乘車路線圖</h3><span>上車站 ${icon('arrow-right')} 落車站</span></div>
-  <div class="route-strip-window" role="region" aria-label="沿線站序，可左右滑動" tabindex="0"><ol class="route-strip-stops" role="list">${list}</ol></div>
-  <div class="route-strip-nav"><button type="button" class="route-strip-button" data-action="rail-prev" aria-label="向上車站方向翻閱" aria-disabled="true">${icon('arrow-left')}<span>上一頁</span></button><button type="button" class="route-strip-button" data-action="rail-focus" aria-disabled="true">${r.index<0?'返上車站':'返定位站'}</button><button type="button" class="route-strip-button" data-action="rail-next" aria-label="向落車站方向翻閱" aria-disabled="true"><span>下一頁</span>${icon('arrow-right')}</button></div>
-  <p class="route-strip-caption">按所選方向排列。沿線車站唔等於班次停站。</p></section>`;
+  const long=stops.length>ALL_VISIBLE_LIMIT;
+  const list=stops.map((stop,n)=>{
+    const progress=stopProgress(n,r);
+    return `<li class="route-strip-stop" data-progress="${progress}"${n===stops.length-1?' data-destination="true"':''}${progress==='here'?' aria-current="location"':''}>
+      <span class="route-strip-node" aria-hidden="true"><span class="route-strip-number">${n+1}</span><span class="route-strip-glyph">${icon('locate-fixed')}</span></span>
+      <div class="route-strip-label">${label(stop)}<span class="route-strip-tag">${stopTags(n,stops.length,r)}</span></div></li>`;
+  }).join('');
+  return `<section class="route-strip" aria-labelledby="ride-route-title">
+    <div class="route-strip-head"><div><h3 id="ride-route-title">乘車路線圖</h3><p>${routeCount(stops.length)}</p></div>${long?`<button type="button" class="route-strip-button" data-action="rail-focus">${r.index<0?'返上車站':'返定位站'}</button>`:''}</div>
+    ${long?'<p id="route-browse-hint" class="route-browse-hint">向上或向下掃，睇晒全段車站。</p>':''}
+    <div class="route-strip-window${long?' route-strip-scroll':''}"${long?' role="region" aria-label="沿線站序" aria-describedby="route-browse-hint" tabindex="0"':''}><ol class="route-strip-stops" role="list">${list}</ol></div>
+    <p class="route-strip-caption">按乘車方向排列。快車未必站站停。</p></section>`;
 }
 
 export function routeWindow(root: HTMLElement) {
-  return root.querySelector<HTMLElement>('.route-strip-window');
-}
-export function routeControls(panel: HTMLElement, r?: RouteReading) {
-  const window=routeWindow(panel);if(!window)return;
-  const buttons=window.parentElement;
-  const prev=buttons?.querySelector<HTMLButtonElement>('[data-action="rail-prev"]');
-  const next=buttons?.querySelector<HTMLButtonElement>('[data-action="rail-next"]');
-  const focus=buttons?.querySelector<HTMLButtonElement>('[data-action="rail-focus"]');
-  const max=window.scrollWidth-window.clientWidth;
-  prev?.setAttribute('aria-disabled',String(window.scrollLeft<=2));
-  next?.setAttribute('aria-disabled',String(window.scrollLeft>=max-2));
-  focus?.setAttribute('aria-disabled',String(max<=2));
-  if(r && focus)focus.textContent=r.index<0?'返上車站':'返定位站';
+  return root.querySelector<HTMLElement>('.route-strip-scroll');
 }
 export function drawRouteProgress(panel: HTMLElement, r: RouteReading) {
   const nodes=panel.querySelectorAll<HTMLElement>('.route-strip-stop');
   nodes.forEach((el,n)=>{
     const progress=stopProgress(n,r);
     if(el.dataset.progress!==progress)el.dataset.progress=progress;
-    if(progress==='here')el.setAttribute('aria-current','location'); else el.removeAttribute('aria-current');
+    if(progress==='here')el.setAttribute('aria-current','location');else el.removeAttribute('aria-current');
     const label=el.querySelector<HTMLElement>('.route-strip-tag');
     const tags=stopTags(n,nodes.length,r);
     if(label && label.textContent!==tags)label.textContent=tags;
   });
-  routeControls(panel,r);
+  const focus=panel.querySelector<HTMLButtonElement>('[data-action="rail-focus"]');
+  if(focus)focus.textContent=r.index<0?'返上車站':'返定位站';
 }
-export function followRoute(panel: HTMLElement, r: RouteReading) {
-  const window=routeWindow(panel);if(!window)return;
-  const target=window.querySelectorAll<HTMLElement>('.route-strip-stop')[Math.max(0,r.index)];
-  if(target) window.scrollTo({left:window.scrollLeft+target.getBoundingClientRect().left-window.getBoundingClientRect().left-window.clientLeft, behavior:'instant'});
-  routeControls(panel,r);
-}
-export function turnRoutePage(panel: HTMLElement, direction: -1|1) {
-  const window=routeWindow(panel);if(!window)return;
-  window.scrollBy({left:direction*Math.max(1,window.clientWidth),behavior:'instant'});
-  routeControls(panel);
+export function followRoute(panel: HTMLElement, r: RouteReading, force = false) {
+  const view=routeWindow(panel);if(!view)return;
+  const nodes=view.querySelectorAll<HTMLElement>('.route-strip-stop');
+  const n=Math.max(0,r.index), target=nodes[n];
+  if(!target)return;
+  const box=view.getBoundingClientRect(), here=target.getBoundingClientRect();
+  const next=(nodes[n+1]??target).getBoundingClientRect();
+  if(force || here.top<box.top+view.clientTop-1 || next.bottom>box.top+view.clientTop+view.clientHeight+1) {
+    view.scrollTo({top:view.scrollTop+here.top-box.top-view.clientTop,behavior:'instant'});
+  }
 }
