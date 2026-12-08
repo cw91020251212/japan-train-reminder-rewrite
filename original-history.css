@@ -1,0 +1,3 @@
+/* Keep retained screens out of layout without unmounting reminder state. */
+[data-jtr-japan][hidden], .ride[hidden], .auto-route-active[hidden] { display: none !important; }
+.jtr-itinerary-return { min-height: 44px; padding: 10px 14px; margin: 8px 0; }

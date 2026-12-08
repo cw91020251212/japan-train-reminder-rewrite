@@ -192,13 +192,15 @@ window.addEventListener('message', (event) => {
   applyMapFullscreen(event.data.on === true);
 });
 
-function closePrefectureList() {
-  const list = $('prefecture-list');
-  const toggle = $('prefecture-toggle');
-  if (!list || !toggle) return;
-  list.hidden = true;
-  toggle.setAttribute('aria-expanded', 'false');
+function setPrefecturesOpen(open, notify = true) {
+  const list = $('prefecture-list'), toggle = $('prefecture-toggle');
+  if (!list || !toggle || list.hidden === !open) return;
+  if (open) document.querySelector('.map-more').open = true;
+  list.hidden = !open;
+  toggle.setAttribute('aria-expanded', String(open));
+  if (notify && inReminderPicker) window.top.postMessage({type:'jtr-prefectures', open},location.origin);
 }
+function closePrefectureList() { setPrefecturesOpen(false); }
 
 function showPrefecture(prefecture) {
   const points = stationsByPrefecture.get(prefecture.name) || [];
@@ -230,9 +232,7 @@ function setupPrefectureList() {
     list.append(button);
   }
   toggle.addEventListener('click', () => {
-    const open = list.hidden;
-    list.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
+    setPrefecturesOpen(list.hidden);
   });
   document.addEventListener('click', (event) => {
     if (!event.target.closest('.prefecture-picker')) closePrefectureList();
@@ -945,6 +945,31 @@ function showSearch() {
       list.append(note);
     }
   }
+}
+// The advanced list is a child of this picker: Back restores the same map view.
+const advancedLink = document.querySelector('a[href="./line-browser.html"]');
+const inReminderPicker = embedded && window.top !== window.parent && document.referrer.startsWith(location.origin + "/");
+if (inReminderPicker) window.addEventListener('message', event => {
+  if (event.source === window.top && event.origin === location.origin && event.data?.type === 'jtr-prefecture-state') {
+    setPrefecturesOpen(event.data.open === true, false);
+  }
+});
+if (inReminderPicker && advancedLink) {
+  advancedLink.addEventListener('click', event => {
+    event.preventDefault(); window.top.postMessage({type:'jtr-open-advanced'}, location.origin);
+  });
+  window.addEventListener('message', event => {
+    if (event.source !== window.top || event.origin !== location.origin || event.data?.type !== 'jtr-advanced-candidate') return;
+    const c = event.data.candidate;
+    const point = data?.points.find(p => p.name === c?.name && p.ids.includes(c.id));
+    const route = point && routesAt(point).find(r => r.id === c.pathId && r.line === c.line && r.company === c.company);
+    if (!route) { window.top.postMessage({type:'jtr-advanced-rejected'},location.origin); return; }
+    document.querySelector('.map-more').open = false;
+    $('station-search').value = '';
+    selectPoint(point, true); if (!origin) activeRoute = route;
+    pickedRoute = route; renderLinePanel();
+    window.top.postMessage({type:'jtr-advanced-applied'},location.origin);
+  });
 }
 $('search-form').addEventListener('submit', (event) => { event.preventDefault(); showSearch(); });
 $('station-search').addEventListener('input', showSearch);

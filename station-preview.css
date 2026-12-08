@@ -1,0 +1,49 @@
+/* Scoped to station previews and diagram hit targets only. */
+.app button.auto-route-row[data-station-preview-trigger] {
+  left: 0; right: 6.8rem; min-height: 44px; margin: 0; padding: 4px 4px 4px 2.5rem;
+  border: 0; border-radius: 8px; background: transparent; color: inherit;
+  font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+  justify-content: center; box-shadow: none;
+}
+.app button.auto-route-row[data-station-preview-trigger]:hover { background: rgba(18,100,93,.08); }
+.app button.auto-route-row[data-station-preview-trigger]:focus-visible { outline: 3px solid #12645d; outline-offset: 1px; }
+.app button.auto-route-row[data-station-preview-trigger].is-active { background: rgba(18,100,93,.08); }
+.app .auto-route-dot { pointer-events: none; }
+.app .auto-route-canvas { min-width: 300px; }
+.app .line-map [data-station-preview-trigger] { cursor: pointer; }
+.app .line-map [data-station-preview-trigger]:focus-visible { outline: none; }
+.app .line-map g[data-station-preview-trigger]:focus-visible circle { stroke: #12645d; stroke-width: 3; fill: rgba(18,100,93,.15); }
+.app .line-map figcaption button[data-station-preview-trigger] { min-height: 44px; margin: 0; padding: 5px 8px; border: 1px solid #b8ccc7; border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.app .line-map figcaption button[data-station-preview-trigger]:focus-visible { outline: 3px solid #12645d; }
+.app .diagram-station-list { margin-top: 8px; }
+.app .diagram-station-list summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #12645d; font-weight: 700; }
+.app .diagram-station-list > div { display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; }
+.app .diagram-station-list button { min-height: 44px; padding: 6px 10px; border: 1px solid #b8ccc7; border-radius: 8px; background: #fff; color: #112c47; font: inherit; cursor: pointer; }
+.station-preview-dialog { box-sizing: border-box; width: min(760px, calc(100vw - 24px)); height: min(760px, calc(100dvh - 24px)); max-width: none; max-height: none; margin: auto; padding: 16px; border: 1px solid #b8ccc7; border-radius: 18px; background: #fff; color: #112c47; box-shadow: 0 20px 80px #0005; }
+.station-preview-dialog[open] { display: flex; flex-direction: column; gap: 8px; }
+.station-preview-dialog::backdrop { background: rgba(10,27,43,.62); }
+.station-preview-dialog .station-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: none; }
+.station-preview-dialog h2 { flex: 1; min-width: 100px; font: 800 24px/1.3 system-ui, sans-serif; margin: 0; overflow-wrap: anywhere; }
+.station-preview-dialog button { min-height: 44px; padding: 8px 12px; border: 1px solid #8aa9a0; border-radius: 10px; background: #eff8f5; color: #124f47; font: 700 14px/1.3 system-ui, sans-serif; cursor: pointer; box-shadow: none; }
+.station-preview-dialog button:focus-visible { outline: 3px solid #12645d; outline-offset: 2px; }
+.station-preview-dialog p { margin: 0; font: 14px/1.45 system-ui, sans-serif; }
+.station-preview-dialog .station-preview-identity { border-left: 5px solid #12645d; padding-left: 8px; font-weight: 700; }
+.station-preview-dialog #station-preview-note { color: #52616e; }
+.station-preview-dialog .station-preview-map { flex: 1 1 auto; min-height: 140px; width: 100%; border: 1px solid #bfd3cb; border-radius: 10px; background: #eef3f1; z-index: 0; }
+.station-preview-dialog .station-preview-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.station-preview-dialog .station-preview-coordinates { font: 12px/1.4 ui-monospace, monospace; }
+.station-preview-dialog .station-preview-status { color: #52616e; font-size: 12px; }
+.station-preview-dialog .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
+.station-preview-dialog .station-preview-pin-label { color: #112c47; font: 800 16px/1.3 system-ui, sans-serif; border: 2px solid #112c47; }
+@media (max-width: 480px) {
+  .station-preview-dialog { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .station-preview-dialog h2 { font-size: 21px; }
+  .station-preview-dialog .station-preview-heading { gap: 6px; }
+  .station-preview-dialog .station-preview-heading button { padding: 8px; }
+  .app button.auto-route-row[data-station-preview-trigger] { right: 5.8rem; }
+}
+
+.app .route-failure-stations li[data-station-preview-trigger] { min-height: 44px; cursor: pointer; border-radius: 8px; touch-action: manipulation; }
+.app .route-failure-stations li[data-station-preview-trigger]:hover { background: rgba(18,100,93,.08); }
+.app .route-failure-stations li[data-station-preview-trigger]:focus-visible { outline: 3px solid #12645d; outline-offset: 2px; }
+.app .route-failure-all-stations { margin: 6px 0 12px; }

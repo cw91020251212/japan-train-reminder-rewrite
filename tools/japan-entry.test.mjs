@@ -16,11 +16,12 @@ const js = versionedAsset(/\bsrc="([^"]+\/_next\/static\/chunks\/app\/page-[^"/?
 const css = versionedAsset(/\bhref="([^"]+\/_next\/static\/css\/[^"/?]+-scroll-chain-v1\.css(?:\?[^"<>]*)?)"/g);
 const override = versionedAsset(/\bhref="([^"]+\/original-readability\.css(?:\?[^"<>]*)?)"/g);
 
-// Root region buttons remain static and unchanged; Japanese navigation retains its stop confirmation.
+// Region Back is navigation, not the destructive stop-reminder action.
 assert.match(html, /data-place="jp"><strong>日本<\/strong>/);
 assert.match(html, /data-place="hk"><strong>香港<\/strong>/);
-assert.match(js, /window\.confirm\("返回主頁會停止目前行程。要返回嗎？"\)&&n\(null\)/);
-assert.match(js, /aria-label":"返回地區選擇",children:"‹"/);
+assert.match(js, /className:"place-switch",onClick:\(\)=>\{window\.JTRHistory\?window\.JTRHistory\.back\(\)/);
+assert.match(js, /"data-jtr-japan":"mounted"/);
+assert.match(js, /"返回上一頁":"返回地區選擇",children:"‹"/);
 
 // The map modal has one named back control, while message-origin/source validation and commands remain.
 assert.equal((js.match(/station-map-close/g) || []).length, 1);

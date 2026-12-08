@@ -19,7 +19,8 @@
   }
 
   frame.addEventListener('load', () => postFullscreen(parentFullscreen));
-  frame.src = mapUrl.href;
+  // Initial child navigation must not create an invisible joint-history Back step.
+  frame.contentWindow.location.replace(mapUrl.href);
 
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin) return;
