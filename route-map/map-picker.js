@@ -135,7 +135,8 @@ function preserveMapViewAfterLayoutChange() {
   const zoom = map.getZoom();
   requestAnimationFrame(() => {
     if (!map) return;
-    const size = map.getSize();
+    const container = map.getContainer();
+    const size = { x: container.clientWidth, y: container.clientHeight };
     const changed = !lastMapSize || size.x !== lastMapSize.x || size.y !== lastMapSize.y;
     lastMapSize = size;
     if (!changed) return;
@@ -338,6 +339,7 @@ function setLineListOpen(open) {
   syncLineListButton();
   renderLineStationChooser();
   showSearch();
+  preserveMapViewAfterLayoutChange();
 }
 
 function renderLinePanel() {
@@ -390,14 +392,6 @@ function renderLinePanel() {
   }
   chooser.hidden = originRoutes.length < 2;
   chooser.value = activeRoute.id;
-  const pickOriginHint = !origin && selectionPurpose === 'origin'
-    ? originRoutes.length > 1
-      ? '先選這站的路線，再設為起站。'
-      : '設好起站後，可在此查看同線車站。'
-    : origin
-      ? '可查看沿線車站，亦可直接搜尋或點地圖。'
-      : '選好路線後可查看沿線車站；也可直接搜尋或點地圖。';
-  $('line-panel-hint').textContent = pickOriginHint;
   $('station-search').placeholder = '站名，例如 新宿';
   syncLineListButton();
   renderLineStationChooser();

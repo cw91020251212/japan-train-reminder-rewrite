@@ -27,9 +27,9 @@
   <meta name="twitter:description" content="查看日本車站與真實鐵路線，分享目前地圖視角。">
   <meta name="twitter:image" content="https://cw91020251212.github.io/japan-train-reminder-rewrite/route-map/social-preview-rail-icon-v5.png">
   <link rel="stylesheet" href="../leaflet/leaflet.css">
-  <link rel="stylesheet" href="./map-picker.css?v=original-map-polish-20261209-1">
+  <link rel="stylesheet" href="./map-picker.css?v=map-selection-rows-v1">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=route-map-assets-20261208-g5" type="module"></script>
+  <script src="./map-picker.js?v=map-selection-rows-v1" type="module"></script>
 </head>
 <body>
   <header class="tools">
@@ -40,12 +40,25 @@
   </header>
   <main id="map" aria-label="可拖動及縮放的日本車站地圖"></main>
   <footer class="selection">
-    <details id="line-panel" class="line-panel" aria-label="路線與沿線車站" hidden><summary id="line-panel-summary">查看沿線車站</summary><div class="line-panel-content"><div class="line-panel-head"><strong>沿線車站</strong><button type="button" id="line-list-toggle" aria-expanded="false" aria-controls="line-station-chooser">選沿線站</button><label class="sr-only" for="line-chooser">選擇路線</label><select id="line-chooser" aria-label="選擇起站路線" hidden></select><label class="sr-only" for="line-station-chooser">沿線車站</label><select id="line-station-chooser" aria-label="選擇沿線車站" hidden></select></div><p id="line-panel-hint"></p></div></details>
-    <p id="origin-label" hidden></p>
-    <strong id="selected-name" aria-live="polite"></strong>
-    <label id="destination-line-label" class="destination-line" hidden>落車線
-      <select id="destination-line-chooser" aria-label="選擇落車線"></select>
-    </label>
+    <div class="selection-fields">
+      <p id="origin-label" hidden></p>
+      <strong id="selected-name" aria-live="polite"></strong>
+      <label id="destination-line-label" class="destination-line" hidden>落車線
+        <select id="destination-line-chooser" aria-label="選擇落車線"></select>
+      </label>
+      <details id="line-panel" class="line-panel" aria-label="路線與沿線車站" hidden>
+        <summary id="line-panel-summary">查看沿線車站</summary>
+        <div class="line-panel-content">
+          <div class="line-panel-head">
+            <label class="sr-only" for="line-chooser">選擇路線</label>
+            <select id="line-chooser" aria-label="選擇起站路線" hidden></select>
+            <button type="button" id="line-list-toggle" aria-expanded="false" aria-controls="line-station-chooser">選沿線站</button>
+            <label class="sr-only" for="line-station-chooser">沿線車站</label>
+            <select id="line-station-chooser" aria-label="選擇沿線車站" hidden></select>
+          </div>
+        </div>
+      </details>
+    </div>
     <div id="pick-actions" class="pick-actions" hidden><button type="button" id="pick-origin" disabled>設為起站</button><button type="button" id="pick-destination" class="primary" disabled>選為落車站</button></div>
   </footer>
 </body>

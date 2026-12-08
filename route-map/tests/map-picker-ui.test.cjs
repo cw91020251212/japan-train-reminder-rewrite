@@ -18,7 +18,7 @@ assert.match(css, /\.map-view-controls \.map-view-button[^}]*width: 44px;[^}]*he
 assert.match(html, /<details class="map-more"><summary>地圖選項<\/summary><div class="more-content"><section class="geometry-controls"/, 'map mode selector stays available inside More without taking always-visible map space');
 assert.match(css, /\.more-content > \.geometry-controls[^}]*flex:1 1 100%/, 'the map mode row remains full-width and readable when expanded');
 assert.match(css, /body\.station-selected #map-status,[\s\S]*clip-path:inset\(50%\)/, 'selection status remains screen-reader-only instead of reserving a redundant visible row');
-assert.match(css, /#line-panel > summary \{ font-size:15px; min-height:44px; \}/, 'route selector remains legible and tappable below the map');
+assert.match(css, /#line-panel > summary \{[^}]*min-height: 44px;/, 'route summary keeps its touch target');
 assert.match(js, /function preserveMapViewAfterLayoutChange\(\)[\s\S]*map\.invalidateSize\(\{ pan: false \}\);[\s\S]*map\.setView\(center, zoom, \{ animate: false \}\)/, 'layout changes remeasure the map and restore the previous center and zoom');
 assert.match(js, /document\.querySelector\('\.map-more'\)\.addEventListener\('toggle', preserveMapViewAfterLayoutChange\)/, 'opening map options uses the same view-preserving layout update');
 assert.match(html, /id="line-station-chooser" aria-label="選擇沿線車站" hidden/, 'along-line stations use a native selector inside the route panel');
@@ -26,7 +26,7 @@ assert.match(js, /function renderLineStationChooser\(\)[\s\S]*routeStations\(dat
 assert.match(js, /if \(!query && lineListOpen && activeRoute\)\s*\{\s*list\.hidden = true;\s*return;/, 'opening the along-line selector does not create a map-covering results panel');
 assert.match(js, /\$\('line-station-chooser'\)\.addEventListener\('change',[\s\S]*selectPoint\(point, true\)/, 'choosing a line station moves to and selects that station');
 assert.match(js, /\$\('line-panel'\)\.addEventListener\('toggle',[\s\S]*panel\.open \? '收起'/, 'the open route summary remains a clear, keyboard-focusable close control');
-assert.match(css, /body\.route-panel-open #line-panel \{ display:grid; grid-template-columns:minmax\(0,1fr\) auto;/, 'opening route controls keeps the summary and selectors on one row');
-assert.match(css, /body\.has-origin\.station-selected \.selection\s*\{[\s\S]*grid-template-rows:44px 44px;/, 'confirmed destination controls fit in two tappable rows');
+assert.match(html, /class="selection-fields">[\s\S]*id="selected-name"[\s\S]*id="line-panel"[\s\S]*<\/details>[\s\S]*<\/div>[\s\S]*id="pick-actions"/, 'station, route tools and actions follow their reading order');
+assert.doesNotMatch(css, /(?:#selected-name|#line-panel(?:\[open\])?|\.pick-actions)[^{]*\{[^}]*grid-row:/, 'do not pin a footer title or controls to a competing row');
 assert.match(css, /\.map-more \{ position:absolute;[\s\S]*width:104px;/, 'map options stay reachable without using a permanent vertical row');
 console.log('map-picker-ui: 23 assertions passed');
