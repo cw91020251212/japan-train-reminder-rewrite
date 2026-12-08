@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Import names/order only; Python 3 stdlib, no network, geometry or fragment joins.
+"""Import names/order and JP coordinate references; no network or track geometry.
 
 Run: python3 scripts/import-rail-data.py --source /tmp/legacy-rail
 Stop identity is (route['id'], zero-based stop index), serialized as id:index
@@ -8,6 +8,7 @@ by consumers. Equal names never imply equal station identities.
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 
@@ -129,6 +130,31 @@ def station(name, aliases=()):
     return result
 
 
+def japanese_station(source_stop, route_id):
+    name = source_stop['name']
+    curated = JP_STATIONS.get(name, [])
+    result = station(name, curated)
+    # Copy this exact occurrence, never a same-name station on another path.
+    result.update(lat=source_stop['lat'], lng=source_stop['lng'])
+    english = [a for a in curated if a.isascii() and any(c.isalpha() for c in a)
+               and not a.isupper() and len(a) > 2]
+    # The existing dictionary includes both Tokyo and Osaka readings. Select
+    # only on these known paths; do not assign a generic name-only reading.
+    if name == '日本橋':
+        english = ({'x9012': ['Nipponbashi'], 'x9013': ['Nipponbashi'],
+                    'x9022': ['Nihombashi'], 'x9025': ['Nihombashi'],
+                    'x9031': ['Nihombashi']}).get(route_id, [])
+    if english:
+        result['english'] = english[0]
+    # Only existing curated Chinese variants, excluding mixed Latin aliases
+    # such as 高輪Gateway; unchanged kanji are not asserted as translations.
+    chinese = [a for a in curated if a != name and not a.isascii()
+               and not any(c.isascii() and c.isalpha() for c in a)]
+    if chinese:
+        result['zh'] = chinese[0]
+    return result
+
+
 def verify_source(source):
     actual = subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip()
     if actual != COMMIT:
@@ -148,7 +174,7 @@ def import_japan(source):
             continue
         route = {'id': str(entry['id']), 'region': 'jp', 'name': entry['line'],
                  'operator': entry['company'],
-                 'stops': [station(s['name'], JP_STATIONS.get(s['name'], [])) for s in stops]}
+                 'stops': [japanese_station(s, str(entry['id'])) for s in stops]}
         aliases = list(JP_LINES.get(entry['line'], []))
         op = OPERATORS.get(entry['company'])
         if op:
@@ -203,14 +229,24 @@ def import_hong_kong(source):
     return routes
 
 
-def validate(routes):
+def validate(routes, source):
     assert len({r['id'] for r in routes}) == len(routes), 'Duplicate path ID'
     route_keys = {'id', 'region', 'name', 'operator', 'stops', 'aliases', 'loop', 'color', 'tag', 'subtitle'}
     for r in routes:
         assert set(r) <= route_keys and r['region'] in ('jp', 'hk')
         assert all(isinstance(r[k], str) and r[k] for k in ('id', 'name', 'operator'))
         assert len(r['stops']) >= 2
-        assert all(set(s) <= {'name', 'aliases'} and isinstance(s['name'], str) and s['name'] for s in r['stops'])
+        for s in r['stops']:
+            allowed = {'name', 'aliases', 'lat', 'lng', 'english', 'zh'} if r['region'] == 'jp' else {'name', 'aliases'}
+            assert set(s) <= allowed and isinstance(s['name'], str) and s['name']
+            for key in ('english', 'zh'):
+                if key in s:
+                    assert isinstance(s[key], str) and s[key].strip(), f'Invalid {key} label'
+                    assert s[key] in JP_STATIONS.get(s['name'], []), 'Label not in curated dictionary'
+            if r['region'] == 'jp':
+                for key, limit in (('lat', 90), ('lng', 180)):
+                    value = s.get(key)
+                    assert type(value) in (int, float) and math.isfinite(value) and -limit <= value <= limit, f'Invalid {key} on {r["id"]}'
         if r['region'] == 'hk':
             names = [s['name'] for s in r['stops']]
             assert '馬場' not in names
@@ -218,6 +254,17 @@ def validate(routes):
             assert frozenset(['羅湖', '落馬洲']) not in edges
             assert frozenset(['康城', '坑口']) not in edges
     assert [r['id'] for r in routes if r.get('loop')] == ['x9042']
+    raw = json.loads((source / 'data/lines.json').read_text(encoding='utf-8'))
+    expected = [r for r in raw if len(r.get('stations', [])) >= 2
+                and all(isinstance(s.get('name'), str) and s['name'].strip() for s in r['stations'])]
+    japanese = [r for r in routes if r['region'] == 'jp']
+    assert [r['id'] for r in japanese] == [str(r['id']) for r in expected], 'Source path IDs/order changed'
+    for route, original in zip(japanese, expected):
+        assert len(route['stops']) == len(original['stations']), 'Source stop count changed'
+        for index, (stop, original_stop) in enumerate(zip(route['stops'], original['stations'])):
+            identity = f'{route["id"]}:{index}'
+            assert stop['name'] == original_stop['name'], f'Source stop-name mismatch: {identity}'
+            assert all(stop[k] == original_stop[k] for k in ('lat', 'lng')), f'Source coordinate mismatch: {identity}'
 
 
 def main():
@@ -227,13 +274,18 @@ def main():
     args = parser.parse_args()
     verify_source(args.source)
     routes = import_japan(args.source) + import_hong_kong(args.source)
-    validate(routes)
+    validate(routes, args.source)
     payload = json.dumps(routes, ensure_ascii=False, separators=(',', ':')) + '\n'
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(payload, encoding='utf-8')
     print(json.dumps({'routes': len(routes), 'jp': sum(r['region'] == 'jp' for r in routes),
                       'hk': sum(r['region'] == 'hk' for r in routes),
                       'stops': sum(len(r['stops']) for r in routes),
+                      'jp_stops': sum(len(r['stops']) for r in routes if r['region'] == 'jp'),
+                      'hk_stops': sum(len(r['stops']) for r in routes if r['region'] == 'hk'),
+                      'jp_coordinates': sum('lat' in s and 'lng' in s for r in routes if r['region'] == 'jp' for s in r['stops']),
+                      'jp_english': sum('english' in s for r in routes if r['region'] == 'jp' for s in r['stops']),
+                      'jp_zh': sum('zh' in s for r in routes if r['region'] == 'jp' for s in r['stops']),
                       'bytes': len(payload.encode('utf-8')),
                       'sha256': hashlib.sha256(payload.encode('utf-8')).hexdigest()}, indent=2))
 

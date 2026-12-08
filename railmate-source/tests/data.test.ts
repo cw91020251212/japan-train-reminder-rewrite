@@ -28,3 +28,11 @@ test('常用兩地路線可用日中英站名查詢',()=>{
  assert.ok(routeSearch(get('hk-TWL'),'Tsuen Wan'));
  assert.ok(routeSearch(get('p1188'),'東海道 京都'));
 });
+test('所有日本路段有完整站點座標，並保留示範站的中英文對照',()=>{
+ const jp=routes.filter(r=>r.region==='jp').flatMap(r=>r.stops);
+ assert.equal(jp.length,9723);
+ assert.ok(jp.every(s=>Number.isFinite(s.lat) && Number.isFinite(s.lng) && s.lat!>=24 && s.lat!<=46 && s.lng!>=122 && s.lng!<=149));
+ assert.equal(get('x9042').stops[1].zh,'有樂町');
+ assert.equal(get('x9042').stops[1].english,'Yurakucho');
+ assert.ok(routes.filter(r=>r.region==='hk').every(r=>r.stops.every(s=>s.lat===undefined && s.lng===undefined)));
+});

@@ -1,30 +1,31 @@
 export type Region = 'jp' | 'hk';
-export type Stop = {name: string; aliases?: string[]};
+export type Stop = {name: string; aliases?: string[]; lat?: number; lng?: number; zh?: string; english?: string};
 export type RailRoute = {id: string; region: Region; name: string; operator: string; stops: Stop[]; aliases?: string[]; loop?: boolean; color?: string; tag?: string; subtitle?: string};
 export type Draft = {region: Region; routeId: string; from: number; to: number; direction: 1 | -1; mode: 'duration' | 'clock'; minutes: string; clock: string; lead: number};
 export type Trip = {id: string; draft: Draft; startedAt: number; arrival: number; alertAt: number; result?: 'shown' | 'missed'};
-export type Prefs = {sound: boolean; vibration: boolean; voice: boolean; screen: boolean};
+export type Prefs = {sound: boolean; vibration: boolean; voice: boolean; screen: boolean; gpsScreen: boolean};
 export const regionName = {jp: '日本', hk: '香港'};
 export const regionTime = {jp: '日本時間', hk: '香港時間'};
 export const zones = {jp: 'Asia/Tokyo', hk: 'Asia/Hong_Kong'};
 const offset = {jp: 9, hk: 8};
 const MINUTE = 60_000;
 export const LATE_GRACE = 45_000;
-export const defaultPrefs: Prefs = {sound: true, vibration: true, voice: false, screen: false};
+export const defaultPrefs: Prefs = {sound: true, vibration: true, voice: false, screen: false, gpsScreen: true};
 export const newDraft = (region: Region = 'jp'): Draft => ({region, routeId: '', from: -1, to: -1, direction: 1, mode: 'duration', minutes: '', clock: '', lead: 2});
 export const validRegion = (value: unknown): value is Region => value === 'jp' || value === 'hk';
 
 export function normalize(value: string) {
   return value.normalize('NFKC').toLowerCase().replace(/[\s・·/／（）()'-]/g, '').replaceAll('綫', '線');
 }
+const stopNames = (stop: Stop) => [stop.name, stop.zh || '', stop.english || '', ...(stop.aliases || [])];
 export function routeSearch(route: RailRoute, query: string) {
   const words = query.trim().split(/\s+/).map(normalize).filter(Boolean);
-  const fields = [route.name, route.operator, route.id, ...(route.aliases || []), ...route.stops.flatMap(s => [s.name, ...(s.aliases || [])])].map(normalize);
+  const fields = [route.name, route.operator, route.id, ...(route.aliases || []), ...route.stops.flatMap(stopNames)].map(normalize);
   return words.every(word => fields.some(field => field.includes(word)));
 }
 export function stopSearch(stop: Stop, query: string) {
   const search = normalize(query);
-  return [stop.name, ...(stop.aliases || [])].some(text => normalize(text).includes(search));
+  return stopNames(stop).some(text => normalize(text).includes(search));
 }
 export function stationChoices(route: RailRoute, from: number, direction: 1 | -1): number[] {
   const n = route.stops.length;

@@ -1,7 +1,11 @@
 import './style.css';
+import './large-type.css';
+import {LocationSession, locationPoints} from './location-session.ts';
+import {alertLine, locationBody, stopLabel, esc as h} from './location-view.ts';
+import {stationText, type Reading} from './location.ts';
 import {icon as i} from './icons.ts';
-import {countdown, defaultPrefs, estimate, newDraft, pendingOutcome, regionName, regionTime, routeSearch, routeSlice, stateAt, stationChoices, stopSearch, timedLabel, toClock, travelDirection, validRegion, type Draft, type RailRoute, type Region, type Trip} from './core.ts';
-import {activeKey, embedded, notify, permission, permissionText, playSound, prefsKey, recentKey, savedPrefs, savedRecent, savedTrip, say, screenOn, screenWake, soundReady, storageAvailable, unlockSound, vibrate, write} from './device.ts';
+import {countdown, defaultPrefs, estimate, isDraft, newDraft, pendingOutcome, regionName, regionTime, routeSearch, routeSlice, stateAt, stationChoices, stopSearch, timedLabel, toClock, travelDirection, validRegion, type Draft, type RailRoute, type Region, type Trip} from './core.ts';
+import {activeKey, embedded, notify, permission, permissionText, playSound, prefsKey, read, recentKey, savedPrefs, savedRecent, savedTrip, say, screenOn, screenWake, soundReady, storageAvailable, unlockSound, vibrate, write} from './device.ts';
 
 const OLD = 'https://cw91020251212.github.io/japan-train-reminder-rewrite/';
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -12,10 +16,27 @@ const titleNames: Record<string,string> = {x9022:'銀座線',x9008:'御堂筋線
 const gradients: Record<string,string> = {x9042:'#78a730',p1188:'#4c76a0',x9022:'#c7802a',x9008:'#ae4147'};
 let routes: RailRoute[] = [];
 let dataState: 'loading' | 'ready' | 'failed' = 'loading';
-let trip = savedTrip();
+const jpRecentKey = 'railmate:v2:jp-recents';
+const typeKey = 'railmate:v2:type';
+const formatKey = (d: Pick<Draft,'routeId'|'from'|'to'|'direction'>) => `${d.routeId}:${d.from}:${d.to}:${d.direction}`;
+const timeTrip = () => {const saved=savedTrip();return saved?.draft.region==='hk'?saved:null;};
+function readJP(): Draft[] {
+  const data=read<unknown>(jpRecentKey,[]);
+  if(!Array.isArray(data))return [];
+  return data.filter(isDraft).filter(d=>d.region==='jp').slice(0,6);
+}
+let trip = timeTrip();
 let recent = savedRecent();
+let jpRecent = readJP();
 let prefs = savedPrefs();
-let draft = trip ? {...trip.draft} : newDraft();
+const oldDraft = savedTrip()?.draft;
+let draft = trip ? {...trip.draft} : oldDraft?.region==='jp'?{...newDraft(),routeId:oldDraft.routeId,from:oldDraft.from,to:oldDraft.to,direction:oldDraft.direction}:newDraft();
+let gps: LocationSession | null = null;
+let gpsRendered = '';
+let directionChosen = Boolean(oldDraft?.region==='jp');
+let keptRecent: Draft | undefined;
+let typeScale: 'large'|'xl' = read<string>(typeKey,'large')==='xl'?'xl':'large';
+document.documentElement.dataset.typeScale=typeScale;
 let replacement: string | null = null;
 let page: 'plan' | 'recent' = 'plan';
 let toastTimer = 0;
@@ -28,14 +49,13 @@ let pickerQuery = '';
 let selectedCount = 35;
 let checkedPermissions = permission();
 let hiddenAt = document.hidden ? Date.now() : 0;
-const h = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const S = (a: string, b: string) => a === b ? ' active' : '';
-const stopName = (line: RailRoute | undefined, index: number) => line?.stops[index]?.name || '';
+const stopName = (line: RailRoute | undefined, index: number) => stationText(line?.stops[index]);
 const routeById = (id: string) => routes.find(r => r.id === id);
 const lineName = (r: RailRoute) => titleNames[r.id] || r.name;
 const company = (r: RailRoute) => subNames[r.id] || r.operator;
 const currentRoute = () => routeById(draft.routeId);
-const currentTrip = () => trip !== null && replacement === null;
+const currentTrip = () => (gps !== null || trip !== null) && replacement === null;
 const summary = (d: Draft) => {const r = routeById(d.routeId); return {from: stopName(r,d.from), to: stopName(r,d.to), r};};
 
 function action(label: string, act: string, glyph = '', cls = '', extra = '') {
@@ -49,21 +69,21 @@ function svgRoute() {
   return `<svg class="rail-graphic" viewBox="0 0 390 224" fill="none" aria-hidden="true"><path d="M8 210H190c70 0 70-90 130-90h100M126 228h130c87 0 87-158 180-158M34 190h102c56 0 61-120 141-120h126M211 245c70-14 77-47 104-60 29-14 50-17 111-17" stroke="currentColor" stroke-width="1.15"/><g fill="#f2ead8" stroke="currentColor" stroke-width="1.3"><circle cx="138" cy="190" r="5"/><circle cx="190" cy="210" r="5"/><circle cx="320" cy="120" r="5"/><circle cx="277" cy="70" r="5"/><circle cx="365" cy="70" r="5"/><circle cx="370" cy="172" r="5"/></g></svg>`;
 }
 function hero() {
-  return `<section class="hero" aria-labelledby="hero-title"><div class="hero-art" aria-hidden="true"></div>${svgRoute()}<div class="hero-copy"><span class="hero-note"><span></span> 日本・香港鐵路</span><h1 id="hero-title">落車前，提你一聲。</h1><p>揀路線、設定到站時間。<br class="phone-br"> 上車後，望一眼就知幾時準備落車。</p></div><div class="hero-caption" aria-hidden="true"><span>01</span><span>RAILMATE JOURNEY GUIDE</span></div></section>`;
+  return `<section class="hero" aria-labelledby="hero-title"><div class="hero-art" aria-hidden="true"></div>${svgRoute()}<div class="hero-copy"><span class="hero-note"><span></span> 日本・香港鐵路</span><h1 id="hero-title">落車前，提你一聲。</h1><p>${draft.region==='jp'?'揀好日本車站，用手機位置睇到邊一站。<br class="phone-br"> 唔使輸入乘車時間。':'用你設定嘅時間，喺香港搭車時提醒你。'}</p></div><div class="hero-caption" aria-hidden="true"><span>01</span><span>RAILMATE JOURNEY GUIDE</span></div></section>`;
 }
 function switchRegion() {
   return `<div class="region-switch" role="group" aria-label="鐵路地區">${(['jp','hk'] as Region[]).map(r => `<button type="button" data-action="region" data-value="${r}" aria-pressed="${draft.region===r}" class="region${S(draft.region,r)}"><span aria-hidden="true" class="flag ${r}">${r==='hk'?'✿':''}</span><span>${regionName[r]}</span></button>`).join('')}</div>`;
 }
 function routePreview(r: RailRoute, compact = false) {
-  const first = r.stops[0]?.name || '';
-  const last = r.stops.at(-1)?.name || '';
+  const first = stationText(r.stops[0]);
+  const last = stationText(r.stops.at(-1));
   return `<span class="line-bullet" style="--line-color:${/^#[\da-f]{6}$/i.test(r.color || '') ? r.color : (gradients[r.id] || '#638078')}">${i('train-front')}</span><span class="line-copy"><strong>${h(lineName(r))}</strong><small>${h(company(r))}${r.tag ? ` · ${h(r.tag)}` : ''}${compact ? '' : ` · ${r.loop ? `${r.stops.length} 站環線` : `${h(first)} — ${h(last)}`}`}</small></span>`;
 }
 function step(num: string, title: string, desc = '') {
   return `<div class="step-head"><span class="step-number">${num}</span><div><h3>${title}</h3>${desc ? `<p>${desc}</p>` : ''}</div></div>`;
 }
-function chooser(type: 'route'|'from'|'to', label: string, value: string, glyph: string, disabled = false) {
-  return `<button type="button" class="chooser${value?' is-set':''}" data-action="pick-${type}" ${disabled?'disabled':''} aria-label="${h(label)}${value?`：${h(value)}`:''}">${i(glyph)}<span>${value ? h(value) : h(label)}</span>${i(type === 'route' ? 'search' : 'chevron-down','end-icon')}</button>`;
+function chooser(type: 'route'|'from'|'to', label: string, value: string, glyph: string, disabled = false, station?: RailRoute['stops'][number]) {
+  return `<button type="button" class="chooser${value?' is-set':''}" data-action="pick-${type}" ${disabled?'disabled':''} aria-label="${h(label)}${value?`：${h(value)}`:''}">${i(glyph)}<span>${station ? stopLabel(station) : h(value || label)}</span>${i(type === 'route' ? 'search' : 'chevron-down','end-icon')}</button>`;
 }
 function setup() {
   const line = currentRoute(); const {from,to} = summary(draft);
@@ -75,22 +95,28 @@ function setup() {
   const inner = line?.id === 'x9042' ? '內環 ' : '';
   const path = line ? routeSlice(line,draft) : [];
   const ready = Boolean(line && path.length > 1);
-  return `<section class="card plan-card" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i('route')}</span><div><h2>${replacement ? '修改提醒' : '設定行程'}</h2><p>先揀路線同車站，再設定提醒時間。</p></div></div>${switchRegion()}</div>
-  ${replacement ? `<div class="inline-note edit-note">${i('info')}<span>確認新設定之前，原有提醒繼續運行。</span>${action('返回倒數','discard','','text-button')}</div>` : ''}
+  const needsDirection=Boolean(draft.region==='jp' && line?.loop && !directionChosen);
+  const jp=draft.region==='jp';
+  const gpsReady=Boolean(locationPoints(line,draft)) && !needsDirection;
+  return `<section class="card plan-card" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i('route')}</span><div><h2>${replacement ? '修改提醒' : '設定行程'}</h2><p>${jp?'揀路線同車站，唔使填時間。':'先揀路線同車站，再設定提醒時間。'}</p></div></div>${switchRegion()}</div>
+  ${replacement ? `<div class="inline-note edit-note">${i('info')}<span>確認新設定之前，香港倒數繼續運行。</span>${action('返回倒數','discard','','text-button')}</div>` : ''}
   <div class="form-step">${step('01','揀路線')}${chooser('route','搜尋路線或站名',line?`${lineName(line)} · ${company(line)}`:'','search',dataState !== 'ready')}
-    ${dataState === 'failed' ? `<div class="field-message">未能載入站序。${action('再試一次','reload-data','','text-button')}</div>` : dataState === 'loading' ? '<p class="field-message">載入鐵路資料中…</p>' : line ? `<p class="field-hint">${i('info')} ${h(line.loop ? `${line.stops.length} 站環線` : `${line.stops[0].name} ↔ ${line.stops.at(-1)?.name}`)} · 站序不代表實際班次停站</p>` : `<div class="route-popular"><span class="tiny-label">常用路線</span><div class="chips">${entries.map(r => `<button type="button" class="chip" data-action="select-route" data-value="${h(r.id)}"><span class="chip-dot" style="--dot:${/^#[\da-f]{6}$/i.test(r.color || '') ? r.color : gradients[r.id] || '#648379'}"></span>${h(lineName(r))}</button>`).join('')}</div></div>`}</div>
+    ${dataState === 'failed' ? `<div class="field-message">未能載入站序。${action('再試一次','reload-data','','text-button')}</div>` : dataState === 'loading' ? '<p class="field-message">載入鐵路資料中…</p>' : line ? `<p class="field-hint">${i('info')} ${h(line.loop ? `${line.stops.length} 站環線` : `${stopName(line,0)} ↔ ${stopName(line,line.stops.length-1)}`)} · 站序不代表實際班次停站</p>` : `<div class="route-popular"><span class="tiny-label">常用路線</span><div class="chips">${entries.map(r => `<button type="button" class="chip" data-action="select-route" data-value="${h(r.id)}"><span class="chip-dot" style="--dot:${/^#[\da-f]{6}$/i.test(r.color || '') ? r.color : gradients[r.id] || '#648379'}"></span>${h(lineName(r))}</button>`).join('')}</div></div>`}</div>
   <div class="form-step">${step('02','揀上車站同落車站')}
-    <div class="station-fields"><label>上車站${chooser('from','揀上車站',from,'map-pin',!line)}</label><button type="button" aria-label="對調上車站與落車站" title="對調車站" class="swap icon-button" data-action="swap" ${!ready?'disabled':''}>${i('arrow-down-up')}</button><label>落車站${chooser('to','揀落車站',to,'map-pin',!line || !from)}</label></div>
-    ${line?.loop && next !== -1 ? `<div class="loop"><span class="tiny-label">環線方向</span><div class="segmented">${action(`${outer}下一站：${h(stopName(line,next))}`,'direction','','seg'+(draft.direction===1?' active':''),`aria-pressed="${draft.direction===1}" data-value="1"`)}${action(`${inner}下一站：${h(stopName(line,reverseNext))}`,'direction','','seg'+(draft.direction===-1?' active':''),`aria-pressed="${draft.direction===-1}" data-value="-1"`)}</div></div>` : ''}
-    ${ready ? `<div class="trip-strip"><span class="dot-hollow"></span><b>${h(from)}</b><span class="trip-dash"></span><span>${path.length-1} 段站距</span><span class="trip-dash"></span><span class="dot-solid"></span><b>${h(to)}</b>${direction ? `<small>${h(direction)}</small>` : ''}</div>` : ''}
+    <div class="station-fields"><label>上車站${chooser('from','揀上車站',from,'map-pin',!line,line?.stops[draft.from])}</label><button type="button" aria-label="對調上車站與落車站" title="對調車站" class="swap icon-button" data-action="swap" ${!ready?'disabled':''}>${i('arrow-down-up')}</button><label>落車站${chooser('to','揀落車站',to,'map-pin',!line || !from,line?.stops[draft.to])}</label></div>
+    ${line?.loop && next !== -1 ? `<div class="loop"><span class="tiny-label">環線方向：跟車上顯示揀啱方向</span><div class="segmented">${action(`${outer}下一站：${h(stopName(line,next))}`,'direction','','seg'+(!needsDirection && draft.direction===1?' active':''),`aria-pressed="${!needsDirection && draft.direction===1}" data-value="1"`)}${action(`${inner}下一站：${h(stopName(line,reverseNext))}`,'direction','','seg'+(!needsDirection && draft.direction===-1?' active':''),`aria-pressed="${!needsDirection && draft.direction===-1}" data-value="-1"`)}</div></div>` : ''}
+    ${ready && !needsDirection ? `<div class="trip-strip"><span class="dot-hollow"></span><b>${h(from)}</b><span class="trip-dash"></span><span>${path.length-1} 段站距</span><span class="trip-dash"></span><span class="dot-solid"></span><b>${h(to)}</b>${direction ? `<small>${h(direction)}</small>` : ''}</div>` : ''}
   </div>
-  <div class="form-step time-step">${step('03','設定提醒時間')}
+  ${jp ? `<div class="form-step gps-setup-note">${step('03','開始手機定位','手機會用可用嘅 GPS、Wi-Fi 或流動網絡定位。乘車時請保持頁面開啟。')}
+    ${ready && needsDirection?'<p class="field-message">請先揀環線方向。</p>':''}
+    ${ready && !needsDirection && !gpsReady?'<p class="field-message">此路段欠缺可用站點座標，請選其他路段。</p>':''}
+    <div class="gps-setup-actions">${action('開始定位','start-gps','map-pin','button primary',gpsReady?'':'disabled')}${action('試玩山手線示範','demo','train-front','button secondary',dataState==='ready' && !(trip && !trip.result)?'':'disabled')}</div></div>` : `<div class="form-step time-step">${step('03','設定提醒時間')}
     <div class="time-controls"><div><div class="segmented mode" role="group" aria-label="到站時間輸入方式">${action('乘車需時','duration','','seg'+S(draft.mode,'duration'),`aria-pressed="${draft.mode==='duration'}"`)}${action('預計到站','clock','','seg'+S(draft.mode,'clock'),`aria-pressed="${draft.mode==='clock'}"`)}</div>
     ${draft.mode === 'duration' ? `<label class="time-input"><input id="minutes" inputmode="numeric" type="number" min="1" max="720" placeholder="例如 25" value="${h(draft.minutes)}" aria-label="乘車時間，分鐘"><span>分鐘</span></label>` : `<label class="time-input"><input id="clock" type="time" value="${h(draft.clock)}" aria-label="預計到站時間"><span>${regionTime[draft.region]}</span></label>`}</div>
     <div><label class="tiny-label" for="lead">提前幾耐提醒</label><select id="lead" class="full-select">${leadOptions.map(m=>`<option value="${m}" ${m===draft.lead?'selected':''}>${m === 0 ? '預計到站時間提醒' : `提前 ${m} 分鐘`}</option>`).join('')}</select></div></div>
     <p class="field-hint">${i('info')} 自行按車票或官方班次輸入；本站不提供即時到站時間。</p>
     <div class="time-preview" id="time-preview"></div>
-  </div><div class="form-actions"><p>${i('smartphone')} 操作期間建議保持頁面開啟。</p>${action('確認提醒','review','bell','button primary',!ready?'disabled':'')}</div></section>`;
+  </div><div class="form-actions"><p>${i('smartphone')} 操作期間建議保持頁面開啟。</p>${action('確認提醒','review','bell','button primary',!ready?'disabled':'')}</div>`}</section>`;
 }
 function monitoring() {
   const t = trip!; const {from,to,r} = summary(t.draft);
@@ -100,25 +126,101 @@ function monitoring() {
     <div class="inline-note" id="sound-warning" ${done || !prefs.sound || soundReady()?'hidden':''}>${i('volume-2')}<span>重開或重新整理網頁後，可能需要再啟用提示聲。</span>${action('試聽並啟用','test','','text-button')}</div>
     <div class="monitor-bar">${action('修改提醒','edit','settings-2','button secondary')}${action(done?'完成行程':'取消提醒',done?'finish':'confirm-cancel',done?'check':'x',done?'button primary':'button outline-danger')}</div></section>`;
 }
+function gpsMarkup(s: LocationSession) {
+  return locationBody(s.tracker.stops,s.tracker.snapshot(),s.warning,s.demo,!s.demo && prefs.sound && !soundReady());
+}
+function gpsMonitoring() {
+  const s=gps!;
+  gpsRendered=gpsMarkup(s);
+  return `<section class="card monitor-card gps-monitor" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i('map-pin')}</span><div><h2>${s.demo?'山手線示範':'日本乘車定位'}</h2><p>${h(lineName(s.line))} · ${h(company(s.line))}</p></div></div></div>
+    <div id="gps-live" role="status" aria-live="polite" class="sr-only"></div><div id="gps-body">${gpsRendered}</div>
+    <div class="monitor-bar gps-actions">${s.demo?action('模擬下一站','demo-next','arrow-right','button primary',s.canSimulate?'':'disabled'):action('重新定位','restart-gps','map-pin','button secondary')}${s.demo?'':action('試聽提示','test','volume-2','button secondary')}${action(s.demo?'離開示範':'結束定位','stop-gps','x','button outline-danger')}</div>
+    ${s.demo?'':'<p class="gps-setup-note">請保持頁面開啟。鎖屏、切換分頁或隧道內未必有定位或提醒。</p>'}</section>`;
+}
+function refreshGPS(s: LocationSession,r?: Reading) {
+  if(gps!==s)return;
+  const body=document.querySelector<HTMLElement>('#gps-body');
+  if(body) {
+    const markup=gpsMarkup(s);
+    if(markup!==gpsRendered){
+      const details=body.querySelector<HTMLDetailsElement>('details');
+      const focus=details?.querySelector('summary')===document.activeElement;
+      const open=details?.open;
+      body.innerHTML=markup; gpsRendered=markup;
+      const next=body.querySelector<HTMLDetailsElement>('details');
+      if(next && open)next.open=true;
+      if(focus)next?.querySelector<HTMLElement>('summary')?.focus({preventScroll:true});
+    }
+  }
+  const nextButton=document.querySelector<HTMLButtonElement>('[data-action="demo-next"]');
+  if(nextButton)nextButton.disabled=!s.canSimulate;
+  const reading=r ?? s.tracker.snapshot();
+  const live=document.querySelector<HTMLElement>('#gps-live');
+  const station=stationText(s.tracker.stops[reading.index]);
+  const visibleNotice=reading.signal==='confirmed' && s.warning ? alertLine(s.warning): '';
+  const status=reading.signal==='confirmed'?`${visibleNotice ? visibleNotice+'。' : ''}附近車站：${station}`:document.querySelector('.gps-status strong')?.textContent || '';
+  if(live && live.textContent!==status)live.textContent=status;
+  if(reading.signal==='denied' || reading.signal==='unsupported')updateWake();
+  if(!r?.alert || s.demo || document.hidden)return;
+  const destination=stationText(s.tracker.stops.at(-1));
+  const title=`${alertLine(r.alert)}：${destination}`;
+  if(prefs.sound)playSound();
+  if(prefs.vibration)vibrate();
+  if(prefs.voice)say(`${title}。請對照車內顯示或站牌。`);
+  void notify(title,'按手機位置配對站序，唔代表列車已停站。',`railmate-location-${formatKey(s.draft)}`);
+}
+function startGPS(demo: boolean) {
+  const d: Draft=demo?{...newDraft(),routeId:'x9042',from:0,to:4}:draft;
+  const line=routeById(d.routeId), points=locationPoints(line,d);
+  if(!line || !points || (!demo && line.loop && !directionChosen))return;
+  let s: LocationSession;
+  s=new LocationSession({...d},line,points,demo,r=>refreshGPS(s,r));
+  gps?.clear();gps=s;
+  if(!demo) {
+    replacement=null;
+    if(trip || savedTrip()?.draft.region==='jp'){trip=null;write(activeKey,null);}
+    if(prefs.sound)void unlockSound().then(()=>refreshGPS(s));
+    jpRecent=[{...newDraft(),routeId:d.routeId,from:d.from,to:d.to,direction:d.direction},...jpRecent.filter(j=>formatKey(j)!==formatKey(d))].slice(0,6);
+    write(jpRecentKey,jpRecent);
+  }
+  page='plan';repaint(demo?'[data-action="demo-next"]':'[data-action="stop-gps"]');
+  if(demo)s.simulate();else if(document.hidden)s.pause();else s.open(true);
+  updateWake();document.querySelector('.monitor-card')?.scrollIntoView({block:'start',behavior:'instant'});
+}
+function stopGPS() {
+  const demo=gps?.demo;gps?.clear();gps=null;
+  page='plan';repaint(demo?'[data-action="demo"]':'[data-action="start-gps"]');updateWake();
+  if(!demo)toast('已結束本次定位。');
+}
+function useRecent(prev: Draft) {
+  gps?.clear();gps=null;
+  draft=prev.region==='jp'?{...newDraft(),routeId:prev.routeId,from:prev.from,to:prev.to,direction:prev.direction}:{...prev,clock:prev.mode==='clock'?'':prev.clock};
+  directionChosen=prev.region==='jp';replacement=trip?.id ?? null;page='plan';
+  repaint();updateWake();document.querySelector('.plan-card')?.scrollIntoView({block:'nearest'});
+}
 function recentPanel(full = false) {
-  const valid = recent.filter(t => {const r = routeById(t.draft.routeId); return Boolean(r && routeSlice(r,t.draft).length > 1);});
-  return `<section class="card ${full?'recent-full':'rail-card'}"><div class="side-head"><span class="side-icon history">${i('history')}</span><div><h2>最近行程</h2>${full?'<p>重新使用之前嘅路線、起訖站同提醒設定。</p>':''}</div>${!full && valid.length ? action('全部','recent','chevron-right','text-button side-link') : ''}</div>
-    ${valid.length ? `<div class="recent-items">${valid.slice(0,full?6:2).map(t=>{const {from,to,r}=summary(t.draft);return `<button type="button" class="recent-row" data-action="reuse" data-value="${h(t.id)}"><span><b>${h(from)} → ${h(to)}</b><small>${h(r && lineName(r))} · ${t.draft.lead ? `提前 ${t.draft.lead} 分鐘` : '預計到站提醒'}</small></span>${i('chevron-right')}</button>`;}).join('')}</div>` : `<div class="recent-empty"><div class="empty-icon">${i('train-front')}</div><strong>${dataState==='loading' && recent.length ? '載入最近行程…' : '未有行程紀錄'}</strong><p>完成第一次設定後，就可以喺呢度直接重用。</p>${full?action('設定行程','plan','arrow-right','button secondary'):''}</div>`}
+  const jp=[...jpRecent,...recent.filter(t=>t.draft.region==='jp').map(t=>t.draft)];
+  const unique=new Map<string,Draft>();for(const d of jp)if(!unique.has(formatKey(d)))unique.set(formatKey(d),d);
+  const all=[...[...unique].map(([k,d])=>({id:k,draft:d})),...recent.filter(t=>t.draft.region==='hk')];
+  const valid=all.filter(t=>{const r=routeById(t.draft.routeId);return Boolean(r && r.region===t.draft.region && routeSlice(r,t.draft).length>1);});
+  return `<section class="card ${full?'recent-full':'rail-card'}"><div class="side-head"><span class="side-icon history">${i('history')}</span><div><h2>最近行程</h2>${full?'<p>重新使用之前揀過嘅路線同車站。</p>':''}</div>${!full && valid.length ? action('全部','recent','chevron-right','text-button side-link') : ''}</div>
+    ${valid.length ? `<div class="recent-items">${valid.slice(0,full?6:2).map(t=>{const {from,to,r}=summary(t.draft);return `<button type="button" class="recent-row" data-action="reuse" data-value="${h(t.id)}" data-region="${t.draft.region}"><span><b>${h(from)} → ${h(to)}</b><small>${h(r && lineName(r))} · ${t.draft.region==='jp'?'日本定位':t.draft.lead ? `提前 ${t.draft.lead} 分鐘` : '預計到站提醒'}</small></span>${i('chevron-right')}</button>`;}).join('')}</div>` : `<div class="recent-empty"><div class="empty-icon">${i('train-front')}</div><strong>${dataState==='loading' && recent.length ? '載入最近行程…' : '未有行程紀錄'}</strong><p>完成第一次設定後，就可以喺呢度直接重用。</p>${full?action('設定行程','plan','arrow-right','button secondary'):''}</div>`}
     ${full && valid.length ? `<div class="recent-actions">${action('返回設定','plan','arrow-left','button secondary')}${action('清除最近行程','clear-recent','','button outline-danger')}</div>` : ''}</section>`;
 }
 function rightRail() {
  return `<aside class="side" aria-label="提醒狀態與最近行程"><section class="card rail-card status-card"><div class="side-head"><span class="side-icon">${i('bell-ring')}</span><div><h2>提醒狀態</h2><p>上車前試一試</p></div></div><div class="status-rows"><div><span>${i('bell')} 系統通知</span><button type="button" class="pill ${checkedPermissions==='granted'?'ok':''}" data-action="settings">${permissionText[checkedPermissions]}</button></div><div><span>${i('volume-2')} 頁內提示聲</span><span class="status-value" id="sound-state"></span></div></div>${action('試聽提示','test','volume-2','button secondary full')}<div class="inline-note">${i('info')}<span>切換分頁、關閉頁面或鎖屏後，提醒可能延遲或無法送出。</span></div></section>
- ${recentPanel()}<section class="legacy-box"><span class="legacy-icon">${i('map')}</span><div><h3>想用進階功能？</h3><p>地圖揀站、車票相片同 GPS 追蹤仍可喺舊版使用。</p><div><a href="${OLD}" target="_blank" rel="noopener">日本舊版 ${i('arrow-up-right')}</a><a href="${OLD}hk/" target="_blank" rel="noopener">香港舊版 ${i('arrow-up-right')}</a></div></div></section></aside>`;
+ ${recentPanel()}<section class="legacy-box"><span class="legacy-icon">${i('map')}</span><div><h3>想用進階功能？</h3><p>地圖揀站、車票相片等進階工具仍可喺舊版使用。</p><div><a href="${OLD}" target="_blank" rel="noopener">日本舊版 ${i('arrow-up-right')}</a><a href="${OLD}hk/" target="_blank" rel="noopener">香港舊版 ${i('arrow-up-right')}</a></div></div></section></aside>`;
 }
 function frame() {
- app.innerHTML = `<header class="topbar"><div class="wrap top-inner"><button type="button" class="brand" data-action="plan" aria-label="到站提醒首頁">${brand()}</button><nav aria-label="主導覽">${nav('行程設定','plan','compass')}${nav('最近行程','recent','history')}</nav>${action('<span>提醒設定</span>','settings','settings-2','settings-button','aria-label="提醒設定"')}</div></header>
-  <main id="main" class="wrap"><div class="rail-meta"><span><span class="meta-dot"></span> ${page==='plan' && currentTrip() ? '乘車模式' : '鐵路出行工具'}</span><span class="region-clock" id="region-clock"></span></div>${page === 'plan' ? (currentTrip() ? '' : hero()) : `<div class="page-title"><span class="overline">JOURNEY HISTORY</span><h1>最近行程</h1><p>唔使由頭揀站，搵返上次嘅設定。</p></div>`}
-  <div class="workspace"><div id="primary">${page==='recent'?recentPanel(true):currentTrip()?monitoring():setup()}</div>${rightRail()}</div></main>
-  <footer class="wrap foot"><div><strong>到站提醒 <span>RAILMATE</span></strong><p>非鐵路營運商官方服務 · 無即時班次或定位</p></div><div><button type="button" class="text-button" data-action="help">使用說明與資料來源 ${i('arrow-up-right')}</button><span class="foot-sep"></span><a href="${OLD}" target="_blank" rel="noopener">原有網站 ${i('arrow-up-right')}</a></div></footer>
+ app.innerHTML = `<header class="topbar"><div class="wrap top-inner"><button type="button" class="brand" data-action="plan" aria-label="到站提醒首頁">${brand()}</button><nav aria-label="主導覽">${nav('行程設定','plan','compass')}${nav('最近行程','recent','history')}</nav><div class="header-actions">${action(typeScale==='xl'?'還原大字':'放大字體','type','','type-button',`aria-pressed="${typeScale==='xl'}"`)}${action('<span>提醒設定</span>','settings','settings-2','settings-button','aria-label="提醒設定"')}</div></div></header>
+  <main id="main" class="wrap"><div class="rail-meta"><span><span class="meta-dot"></span> ${page==='plan' && currentTrip() ? '乘車模式' : '鐵路出行工具'}</span>${gps || draft.region==='jp' ? '<span class="no-motion-hint">日本定位 · 唔使填時間</span>' : '<span class="region-clock" id="region-clock"></span>'}</div>${page === 'plan' ? (currentTrip() ? '' : hero()) : `<div class="page-title"><span class="overline">JOURNEY HISTORY</span><h1>最近行程</h1><p>唔使由頭揀站，搵返上次嘅設定。</p></div>`}
+  <div class="workspace"><div id="primary">${page==='recent'?recentPanel(true):gps?gpsMonitoring():currentTrip()?monitoring():setup()}</div>${rightRail()}</div></main>
+  <footer class="wrap foot"><div><strong>到站提醒 <span>RAILMATE</span></strong><p>非鐵路營運商官方服務 · 不提供即時班次</p></div><div><button type="button" class="text-button" data-action="help">使用說明與資料來源 ${i('arrow-up-right')}</button><span class="foot-sep"></span><a href="${OLD}" target="_blank" rel="noopener">原有網站 ${i('arrow-up-right')}</a></div></footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div><dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>`;
   updateReadouts();
 }
 function updateReadouts() {
+ if(gps)gps.check();
  const now=Date.now(); const region=currentTrip() && trip ? trip.draft.region:draft.region;
  const clock=document.querySelector('#region-clock'); if(clock) clock.textContent=`${regionTime[region]} ${toClock(now,region)} · UTC+${region==='jp'?9:8}`;
  const sound=document.querySelector('#sound-state'); if(sound) sound.textContent=prefs.sound?(soundReady()?'已就緒':'待啟用'):'已關閉';
@@ -150,14 +252,14 @@ function modal(title: string, kicker: string, body: string, extra = '') {
  return d;
 }
 function closeModal() {
- const d=document.querySelector<HTMLDialogElement>('#modal'); d?.close(); pickerMode=null; confirmTime=null;
+ const d=document.querySelector<HTMLDialogElement>('#modal'); d?.close(); pickerMode=null; confirmTime=null; keptRecent=undefined;
  if(focusBack)document.querySelector<HTMLElement>(focusBack)?.focus({preventScroll:true});
 }
 function results() {
  const list=document.querySelector('#picker-results'); if(!list || !pickerMode)return;
  if(pickerMode==='route') {
   const regionRoutes=routes.filter(r=>r.region===draft.region);
-  const hits=regionRoutes.filter(r=>!pickerQuery || routeSearch(r,pickerQuery));
+  const hits=regionRoutes.filter(r=>!pickerQuery || routeSearch({...r,aliases:[...(r.aliases || []),lineName(r),company(r)]},pickerQuery));
   const ordering=popular[draft.region]; const rank=(r: RailRoute) => {const n=ordering.indexOf(r.id);return n===-1?99:n;};
   hits.sort((a,b)=>rank(a)-rank(b)||lineName(a).localeCompare(lineName(b),draft.region==='jp'?'ja':'zh-HK')||a.id.localeCompare(b.id));
   list.innerHTML=hits.length?`<p class="results-count">${hits.length} 個路段 · 同名路線可能有不同起訖</p>${hits.slice(0,selectedCount).map(r=>`<button type="button" class="result-row" data-action="select-route" data-value="${h(r.id)}">${routePreview(r)}${i(r.id===draft.routeId?'check':'chevron-right','end-icon')}</button>`).join('')}${hits.length>selectedCount?action('查看更多路段','more','chevron-down','button secondary full'):''}`:'<p class="no-results">搵唔到符合嘅路線。試下用站名、營運商或較短嘅關鍵字。</p>';
@@ -166,7 +268,7 @@ function results() {
   const k=pickerMode;
   const options=k==='from'?line.stops.map((_,index)=>index):stationChoices(line,draft.from,draft.direction);
   const hits=options.filter(n=>stopSearch(line.stops[n],pickerQuery));
-  list.innerHTML=hits.length?`<p class="results-count">${h(lineName(line))} · ${hits.length} 個候選站</p>${hits.slice(0,selectedCount).map(n=>`<button type="button" class="result-row" data-action="select-${k}" data-value="${n}"><span class="number-dot">${String(n+1).padStart(2,'0')}</span><span class="line-copy"><strong>${h(stopName(line,n))}</strong><small>${k==='to'&&!line.loop ? `往 ${h(stopName(line,n>draft.from?line.stops.length-1:0))} 方向` : h(lineName(line))}</small></span>${i(draft[k]===n?'check':'chevron-right','end-icon')}</button>`).join('')}${hits.length>selectedCount?action('查看更多車站','more','chevron-down','button secondary full'):''}`:'<p class="no-results">搵唔到符合嘅車站。請試另一個字。</p>';
+  list.innerHTML=hits.length?`<p class="results-count">${h(lineName(line))} · ${hits.length} 個候選站</p>${hits.slice(0,selectedCount).map(n=>`<button type="button" class="result-row" data-action="select-${k}" data-value="${n}"><span class="number-dot">${String(n+1).padStart(2,'0')}</span><span class="line-copy"><strong>${stopLabel(line.stops[n])}</strong><small>${k==='to'&&!line.loop ? `往 ${h(stopName(line,n>draft.from?line.stops.length-1:0))} 方向` : h(lineName(line))}</small></span>${i(draft[k]===n?'check':'chevron-right','end-icon')}</button>`).join('')}${hits.length>selectedCount?action('查看更多車站','more','chevron-down','button secondary full'):''}`:'<p class="no-results">搵唔到符合嘅車站。請試另一個字。</p>';
  }
 }
 function openPicker(k: 'route'|'from'|'to') {
@@ -177,13 +279,13 @@ function openPicker(k: 'route'|'from'|'to') {
 }
 function openSettings() {
  checkedPermissions=permission();
- const explain=checkedPermissions==='embedded'?'內嵌預覽可能禁止授權；可用下方按鈕在新分頁重試。':checkedPermissions==='denied'?'可喺瀏覽器網站設定解除封鎖，然後返回重試。':'系統通知只會在網頁有執行到計時時嘗試送出。';
- const toggles = ([['sound','頁內提示聲','短促三聲提示，請先試聽。','volume-2'],['vibration','震動','只喺有支援嘅裝置生效。','smartphone'],['voice','粵語讀出落車站','需要裝置提供粵語語音。','bell'],['screen','倒數時嘗試保持螢幕常亮','視乎瀏覽器權限與電量，唔等於背景提醒。','zap']] as const).map(([key, title, desc, glyph])=>`<label class="toggle-row">${i(glyph)}<span><b>${title}</b><small>${desc}</small></span><input type="checkbox" id="setting-${key}" ${prefs[key]?'checked':''} role="switch"></label>`).join('');
+ const explain=checkedPermissions==='embedded'?'內嵌預覽可能禁止授權；可用下方按鈕在新分頁重試。':checkedPermissions==='denied'?'可喺瀏覽器網站設定解除封鎖，然後返回重試。':'只有網頁正在運作並收到可用資料，先會嘗試送出提示。';
+ const toggles = ([['sound','頁內提示聲','短促三聲提示，請先試聽。','volume-2'],['vibration','震動','只喺有支援嘅裝置生效。','smartphone'],['voice','粵語讀出落車站','需要裝置提供粵語語音。','bell'],['gpsScreen','日本定位時嘗試保持螢幕常亮','視乎瀏覽器及電量，鎖屏後仍可能中斷定位。','zap'],['screen','香港倒數時嘗試保持螢幕常亮','視乎瀏覽器及電量，唔等於背景提醒。','zap']] as const).map(([key, title, desc, glyph])=>`<label class="toggle-row">${i(glyph)}<span><b>${title}</b><small>${desc}</small></span><input type="checkbox" id="setting-${key}" ${prefs[key]?'checked':''} role="switch"></label>`).join('');
  const newTab=embedded()?`<a class="button secondary" href="${h(new URL(import.meta.env.BASE_URL,location.href).href)}" target="_blank" rel="noopener">在新分頁開啟 ${i('arrow-up-right')}</a>`:'';
- modal('提醒設定','裝置與權限',`<div class="settings-body"><div class="permission-box"><div><b>系統通知</b><span class="pill">${permissionText[checkedPermissions]}</span></div><p>${explain}</p><div class="modal-actions mini">${newTab}${checkedPermissions==='default'?action('要求通知權限','permission','bell','button primary'):checkedPermissions==='granted'?action('試送通知','test-notify','bell','button secondary'):''}</div><p id="permission-result" role="status">${h(permissionResult)}</p></div>${toggles}<p class="field-hint" id="wake-state">${prefs.screen ? (screenOn() ? '螢幕常亮已啟動。' : '未啟動螢幕常亮；需開始倒數並獲瀏覽器允許。') : ''}</p>${!storageAvailable()?'<p class="field-message">未能使用本機儲存；設定可能唔會保留。</p>':''}</div><div class="modal-actions">${action('試聽提示','test','volume-2','button secondary')}${action('完成','close','check','button primary')}</div>`);
+ modal('提醒設定','裝置與權限',`<div class="settings-body"><div class="permission-box"><div><b>系統通知</b><span class="pill">${permissionText[checkedPermissions]}</span></div><p>${explain}</p><div class="modal-actions mini">${newTab}${checkedPermissions==='default'?action('要求通知權限','permission','bell','button primary'):checkedPermissions==='granted'?action('試送通知','test-notify','bell','button secondary'):''}</div><p id="permission-result" role="status">${h(permissionResult)}</p></div>${toggles}<p class="field-hint" id="wake-state">${(gps ? prefs.gpsScreen : prefs.screen) ? (screenOn() ? '螢幕常亮已啟動。' : '未啟動螢幕常亮；需開始行程並獲瀏覽器允許。') : ''}</p>${!storageAvailable()?'<p class="field-message">未能使用本機儲存；設定可能唔會保留。</p>':''}</div><div class="modal-actions">${action('試聽提示','test','volume-2','button secondary')}${action('完成','close','check','button primary')}</div>`);
 }
 function review() {
- const r=currentRoute(); if(!r||routeSlice(r,draft).length<2)return;
+ const r=currentRoute(); if(draft.region!=='hk'||!r||routeSlice(r,draft).length<2)return;
  const now=Date.now(); const times=estimate(draft,now);
  if('error' in times){toast(times.error);document.querySelector<HTMLElement>(draft.mode==='clock'?'#clock':'#minutes')?.focus();return;}
  confirmTime=times;
@@ -205,13 +307,13 @@ async function testSound() {
  const buzzing=prefs.vibration && vibrate();
  const spoken=prefs.voice && say('提示測試，請留意下一個落車站。');
  const msg=[prefs.sound?(played?'已播放提示聲':'未能播放聲音，請檢查瀏覽器及媒體音量'):'提示聲已關閉',prefs.vibration?(buzzing?'已要求震動':'未能使用震動'):'',prefs.voice?(spoken?'已要求粵語提示':'裝置沒有可用粵語語音'):''].filter(Boolean).join(' · ');
- updateReadouts();
+ updateReadouts();if(gps)refreshGPS(gps);
  const node=document.querySelector('#permission-result'); if(node)node.textContent=msg; else toast(msg);
 }
 function navTo(dest: 'plan'|'recent') {page=dest;repaint(); window.scrollTo({top:0,behavior:'instant'});}
 function updateWake() {
- void screenWake(Boolean(trip && !trip.result && prefs.screen),()=>{
-  const el=document.querySelector('#wake-state'); if(el && prefs.screen) el.textContent=screenOn()?'螢幕常亮已啟動。':'瀏覽器未有維持螢幕常亮。';
+ void screenWake(Boolean(!document.hidden && ((gps && prefs.gpsScreen && !gps.demo && !['denied','unsupported'].includes(gps.tracker.snapshot().signal)) || (trip && !trip.result && prefs.screen))),()=>{
+  const el=document.querySelector('#wake-state'); if(el && (gps ? prefs.gpsScreen : prefs.screen)) el.textContent=screenOn()?'螢幕常亮已啟動。':'瀏覽器未有維持螢幕常亮。';
  });
 }
 function record(t: Trip) {
@@ -219,6 +321,7 @@ function record(t: Trip) {
  write(recentKey,recent);
 }
 function startTrip() {
+ if(draft.region!=='hk')return;
  const now=Date.now(); const result=draft.mode==='clock' && confirmTime ? confirmTime : estimate(draft,now);
  if('error' in result || result.alertAt <= now){closeModal();toast('提醒時間已過或設定不適用，請重新確認。');return;}
  if(prefs.sound)void unlockSound();
@@ -252,7 +355,7 @@ function tick() {
  updateWake(); processing=false;
 }
 function help() {
- modal('使用說明與資料來源','關於到站提醒',`<div class="help-copy"><h3>呢個係倒數，唔係列車追蹤</h3><p>只按你輸入嘅時間提示。唔知道列車實際位置、服務班次、是否停站或轉車安排。請以列車廣播、車票及官方交通資訊為準。若不能保持頁面開啟，請另外設定手機鬧鐘。</p><h3>時間與通知</h3><p>輸入時間按乘車地區計算；已過的時刻會顯示為翌日。背景、鎖屏同關閉頁面可能阻止倒數，取得通知權限都唔會改變呢個限制。</p><h3>資料來源</h3><p>日本站序改編自舊站整理的 <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html" target="_blank" rel="noopener">國土交通省 2025 鐵路資料</a>（2025-12-31 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）。香港站序承接原版已收錄的港鐵路線，並分開支線，不代表最新服務。全程不要求位置或上傳行程；行程設定儲存在目前瀏覽器。</p></div><div class="modal-actions">${action('關閉','close','check','button primary')}</div>`);
+ modal('使用說明與資料來源','關於到站提醒',`<div class="help-copy"><h3>日本：用手機位置配對附近車站</h3><p>揀路線、上車站同落車站；環線要揀啱方向。瀏覽器可能使用 GPS、Wi-Fi 或流動網絡，網站唔可以選擇定位來源。位置唔夠準時只保留上次確認站，唔按時間估進度。</p><p>提示只按所選路線及手機位置，無法識別列車、月台或者班次停站。快車未必站站停。請對照車內顯示、月台站牌或車票。鎖屏、切換分頁、地底或隧道可能收唔到定位；即使允許通知都唔保證有提示。</p><h3>香港：保留時間倒數</h3><p>時間按香港當地計算。輸入時刻已過會顯示為翌日。呢個功能唔係手機定位。</p><h3>站點資料及私隱</h3><p>日本站序及座標承接原站整理的 <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html" target="_blank" rel="noopener">日本國土交通省鐵路資料</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）；香港站序承接原版。手機位置只喺瀏覽器內比對，網站唔會上傳或儲存手機座標。所選路線、車站及設定存於呢部裝置。</p></div><div class="modal-actions">${action('關閉','close','check','button primary')}</div>`);
 }
 app.addEventListener('input',e=>{
  const t=e.target as HTMLInputElement;
@@ -280,23 +383,33 @@ app.addEventListener('click',async e=>{
  const a=b.dataset.action, v=b.dataset.value ?? '';
  switch(a){
   case 'plan': navTo('plan'); break;
+  case 'type':typeScale=typeScale==='large'?'xl':'large';document.documentElement.dataset.typeScale=typeScale;write(typeKey,typeScale);repaint('[data-action="type"]');break;
+  case 'start-gps':
+   if(trip && !trip.result){modal('改用日本定位？','今次香港倒數會結束','<p class="dialog-copy">只能同時運行一個正式行程。開始日本定位後，香港倒數唔會再提示。</p>'+`<div class="modal-actions">${action('返回','close','','button secondary')}${action('開始日本定位','confirm-gps','map-pin','button primary')}</div>`);}
+   else startGPS(false);
+   break;
+  case 'confirm-gps':closeModal();startGPS(false);break;
+  case 'demo':startGPS(true);break;
+  case 'demo-next':gps?.simulate();break;
+  case 'restart-gps':gps?.open(true);updateWake();break;
+  case 'stop-gps':stopGPS();break;
   case 'recent':navTo('recent');break;
   case 'settings':permissionResult='';openSettings();break;
   case 'close':closeModal();repaint();break;
   case 'help':help();break;
-  case 'region':if(validRegion(v) && draft.region!==v){draft=newDraft(v);repaint();}break;
+  case 'region':if(validRegion(v) && draft.region!==v){draft=newDraft(v);directionChosen=false;repaint();}break;
   case 'reload-data':void loadData();break;
   case 'pick-route':openPicker('route');break;
   case 'pick-from':openPicker('from');break;
   case 'pick-to':openPicker('to');break;
-  case 'select-route':if(routeById(v)?.region===draft.region){if(draft.routeId!==v)draft={...draft,routeId:v,from:-1,to:-1,direction:1};closeModal();repaint('[data-action="pick-from"]');}break;
+  case 'select-route':if(routeById(v)?.region===draft.region){if(draft.routeId!==v){draft={...draft,routeId:v,from:-1,to:-1,direction:1};directionChosen=false;}closeModal();repaint('[data-action="pick-from"]');}break;
   case 'select-from': case 'select-to': {
    const r=currentRoute(),n=Number(v);if(!r || !Number.isInteger(n) || n<0 || n>=r.stops.length)break;
    if(a==='select-from'){draft.from=n;if(draft.to===n)draft.to=-1;}
    else if(n!==draft.from)draft.to=n;
-   closeModal();repaint(a==='select-from'?'[data-action="pick-to"]':`[data-action="${draft.mode}"]`);break;
+   closeModal();repaint(a==='select-from'?'[data-action="pick-to"]':draft.region==='jp'?(r.loop && !directionChosen?'[data-action="direction"]':'[data-action="start-gps"]'):`[data-action="${draft.mode}"]`);break;
   }
-  case 'direction':draft.direction=v==='-1'?-1:1;repaint();break;
+  case 'direction':draft.direction=v==='-1'?-1:1;directionChosen=true;repaint();break;
   case 'swap':[draft.from,draft.to]=[draft.to,draft.from];draft.direction=draft.direction===1?-1:1;repaint();break;
   case 'more':selectedCount+=55;results();document.querySelectorAll<HTMLButtonElement>('.result-row')[Math.max(0,selectedCount-55)]?.focus();break;
   case 'duration':case 'clock':draft.mode=a;repaint(a==='duration'?'#minutes':'#clock');break;
@@ -306,24 +419,34 @@ app.addEventListener('click',async e=>{
   case 'finish':endTrip();break;
   case 'edit':if(trip){draft={...trip.draft};replacement=trip.id;repaint('[data-action="pick-route"]');}break;
   case 'discard':if(trip){draft={...trip.draft};replacement=null;repaint();}break;
-  case 'reuse':{const old=recent.find(t=>t.id===v);if(old){draft={...old.draft,clock:old.draft.mode==='clock'?'':old.draft.clock};replacement=trip?.id ?? null;page='plan';repaint();document.querySelector('.plan-card')?.scrollIntoView({block:'nearest'});}break;}
-  case 'clear-recent':modal('清除最近行程？','本機紀錄','<p class="dialog-copy">只會清除呢部裝置嘅最近行程；已啟動嘅倒數不受影響。</p>'+`<div class="modal-actions">${action('取消','close','','button secondary')}${action('清除紀錄','erase','','button outline-danger')}</div>`);break;
-  case 'erase':recent=[];write(recentKey,[]);closeModal();repaint();toast('已清除最近行程。');break;
+  case 'reuse':{
+   const prev=b.dataset.region==='jp'?jpRecent.find(j=>formatKey(j)===v) ?? recent.find(t=>t.draft.region==='jp' && formatKey(t.draft)===v)?.draft:recent.find(t=>t.id===v && t.draft.region==='hk')?.draft;
+   if(prev && gps && !gps.demo){keptRecent=prev;modal('結束今次定位？','重用最近行程','<p class="dialog-copy">重用其他行程會結束今次定位及提示。</p>'+`<div class="modal-actions">${action('繼續定位','close','','button secondary')}${action('結束並重用','confirm-reuse','','button outline-danger')}</div>`);}
+   else if(prev)useRecent(prev);
+   break;
+  }
+  case 'confirm-reuse':if(keptRecent){const use=keptRecent;closeModal();useRecent(use);}break;
+  case 'clear-recent':modal('清除最近行程？','本機紀錄','<p class="dialog-copy">只會清除呢部裝置嘅最近行程；已啟動嘅行程不受影響。</p>'+`<div class="modal-actions">${action('取消','close','','button secondary')}${action('清除紀錄','erase','','button outline-danger')}</div>`);break;
+  case 'erase':recent=[];jpRecent=[];write(recentKey,[]);write(jpRecentKey,[]);closeModal();repaint();toast('已清除最近行程。');break;
   case 'test':void testSound();break;
   case 'permission':try{await Notification.requestPermission();}catch{/* show latest status */}checkedPermissions=permission();if(document.querySelector('#modal[open] #permission-result'))openSettings();else if(!document.querySelector('#modal[open]'))repaint();break;
   case 'test-notify':{const sent=await notify('到站提醒測試','呢個係一則測試通知，並非列車到站。','railmate-test');const node=document.querySelector('#permission-result');if(node)node.textContent=sent?'已要求顯示通知；請檢查系統通知中心。':'未能送出測試通知，請檢查裝置設定。';break;}
  }
 });
 window.addEventListener('storage', e=>{
- if(e.key===activeKey){trip=savedTrip();if(!trip || replacement!==trip?.id)replacement=null;if(trip&&!replacement)draft={...trip.draft};}
+ if(e.key===activeKey && !gps){trip=timeTrip();if(!trip || replacement!==trip?.id)replacement=null;if(trip&&!replacement)draft={...trip.draft};}
  if(e.key===recentKey)recent=savedRecent();
+ if(e.key===jpRecentKey)jpRecent=readJP();
+ if(e.key===typeKey){typeScale=read<string>(typeKey,'large')==='xl'?'xl':'large';document.documentElement.dataset.typeScale=typeScale;}
  if(e.key===prefsKey)prefs=savedPrefs();
  if(!document.querySelector<HTMLDialogElement>('#modal')?.open)repaint();updateWake();
 });
 document.addEventListener('cancel',e=>{ if((e.target as HTMLElement).id==='modal'){e.preventDefault();closeModal();repaint();} },true);
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){hiddenAt=Date.now();return;}
- tick();hiddenAt=0;updateWake();
+ if(document.hidden){hiddenAt=Date.now();gps?.pause();updateWake();return;}
+ gps?.open();tick();hiddenAt=0;updateWake();
 });
+window.addEventListener('pagehide',()=>{gps?.pause();});
+window.addEventListener('pageshow',e=>{if(e.persisted){gps?.open();updateWake();}});
 window.addEventListener('focus',()=>{const p=permission();if(p!==checkedPermissions){checkedPermissions=p;if(!document.querySelector<HTMLDialogElement>('#modal')?.open)repaint();}tick();});
 frame();void loadData();tick();window.setInterval(tick,400);updateWake();
