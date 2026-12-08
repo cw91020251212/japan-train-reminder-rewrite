@@ -1,5 +1,7 @@
 import './style.css';
 import './large-type.css';
+import './route-strip.css';
+import {routeStrip,routeWindow,routeControls,drawRouteProgress,followRoute,turnRoutePage} from './route-strip.ts';
 import {LocationSession, locationPoints} from './location-session.ts';
 import {alertLine, locationBody, stopLabel, esc as h} from './location-view.ts';
 import {stationText, type Reading} from './location.ts';
@@ -33,6 +35,9 @@ const oldDraft = savedTrip()?.draft;
 let draft = trip ? {...trip.draft} : oldDraft?.region==='jp'?{...newDraft(),routeId:oldDraft.routeId,from:oldDraft.from,to:oldDraft.to,direction:oldDraft.direction}:newDraft();
 let gps: LocationSession | null = null;
 let gpsRendered = '';
+let drawnSession: LocationSession | null = null;
+let routeIndex = -1;
+let routeSignal: Reading['signal'] = 'waiting';
 let directionChosen = Boolean(oldDraft?.region==='jp');
 let keptRecent: Draft | undefined;
 let typeScale: 'large'|'xl' = read<string>(typeKey,'large')==='xl'?'xl':'large';
@@ -132,9 +137,14 @@ function gpsMarkup(s: LocationSession) {
 function gpsMonitoring() {
   const s=gps!;
   gpsRendered=gpsMarkup(s);
+  const reading=s.tracker.snapshot();
+  drawnSession=s;routeIndex=reading.index;routeSignal=reading.signal;
   return `<section class="card monitor-card gps-monitor" id="plan"><div class="section-header"><div class="section-id"><span class="section-icon">${i('map-pin')}</span><div><h2>${s.demo?'山手線示範':'日本乘車定位'}</h2><p>${h(lineName(s.line))} · ${h(company(s.line))}</p></div></div></div>
-    <div id="gps-live" role="status" aria-live="polite" class="sr-only"></div><div id="gps-body">${gpsRendered}</div>
-    <div class="monitor-bar gps-actions">${s.demo?action('模擬下一站','demo-next','arrow-right','button primary',s.canSimulate?'':'disabled'):action('重新定位','restart-gps','map-pin','button secondary')}${s.demo?'':action('試聽提示','test','volume-2','button secondary')}${action(s.demo?'離開示範':'結束定位','stop-gps','x','button outline-danger')}</div>
+    <div id="gps-live" role="status" aria-live="polite" class="sr-only"></div>
+    <div id="gps-route">${routeStrip(s.tracker.stops,reading,stopLabel,i)}</div>
+    ${s.demo?action('模擬下一站','demo-next','arrow-right','button primary full',s.canSimulate?'':'disabled'):''}
+    <div id="gps-body">${gpsRendered}</div>
+    <div class="monitor-bar gps-actions">${s.demo?'':action('重新定位','restart-gps','map-pin','button secondary')}${s.demo?'':action('試聽提示','test','volume-2','button secondary')}${action(s.demo?'離開示範':'結束定位','stop-gps','x','button outline-danger')}</div>
     ${s.demo?'':'<p class="gps-setup-note">請保持頁面開啟。鎖屏、切換分頁或隧道內未必有定位或提醒。</p>'}</section>`;
 }
 function refreshGPS(s: LocationSession,r?: Reading) {
@@ -142,19 +152,18 @@ function refreshGPS(s: LocationSession,r?: Reading) {
   const body=document.querySelector<HTMLElement>('#gps-body');
   if(body) {
     const markup=gpsMarkup(s);
-    if(markup!==gpsRendered){
-      const details=body.querySelector<HTMLDetailsElement>('details');
-      const focus=details?.querySelector('summary')===document.activeElement;
-      const open=details?.open;
-      body.innerHTML=markup; gpsRendered=markup;
-      const next=body.querySelector<HTMLDetailsElement>('details');
-      if(next && open)next.open=true;
-      if(focus)next?.querySelector<HTMLElement>('summary')?.focus({preventScroll:true});
-    }
+    if(markup!==gpsRendered){body.innerHTML=markup; gpsRendered=markup;}
   }
   const nextButton=document.querySelector<HTMLButtonElement>('[data-action="demo-next"]');
   if(nextButton)nextButton.disabled=!s.canSimulate;
   const reading=r ?? s.tracker.snapshot();
+  const panel=document.querySelector<HTMLElement>('#gps-route');
+  if(panel && (routeIndex!==reading.index || routeSignal!==reading.signal)){
+    drawRouteProgress(panel,reading);
+    // Keep manual browsing position on repeated or weaker fixes.
+    if(routeIndex!==reading.index)followRoute(panel,reading);
+    routeIndex=reading.index;routeSignal=reading.signal;
+  }
   const live=document.querySelector<HTMLElement>('#gps-live');
   const station=stationText(s.tracker.stops[reading.index]);
   const visibleNotice=reading.signal==='confirmed' && s.warning ? alertLine(s.warning): '';
@@ -217,6 +226,8 @@ function frame() {
   <div class="workspace"><div id="primary">${page==='recent'?recentPanel(true):gps?gpsMonitoring():currentTrip()?monitoring():setup()}</div>${rightRail()}</div></main>
   <footer class="wrap foot"><div><strong>到站提醒 <span>RAILMATE</span></strong><p>非鐵路營運商官方服務 · 不提供即時班次</p></div><div><button type="button" class="text-button" data-action="help">使用說明與資料來源 ${i('arrow-up-right')}</button><span class="foot-sep"></span><a href="${OLD}" target="_blank" rel="noopener">原有網站 ${i('arrow-up-right')}</a></div></footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div><dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>`;
+  const panel=document.querySelector<HTMLElement>('#gps-route');
+  if(panel && gps)followRoute(panel,gps.tracker.snapshot());
   updateReadouts();
 }
 function updateReadouts() {
@@ -238,9 +249,14 @@ function updateReadouts() {
 }
 function repaint(focus: string | null = null) {
  const active=document.activeElement as HTMLElement | null;
+ const previous=drawnSession===gps?routeWindow(app):null;
+ const left=previous?.scrollLeft;
  const desc=focus || (active?.dataset.action?`[data-action="${CSS.escape(active.dataset.action)}"]${active.dataset.value?`[data-value="${CSS.escape(active.dataset.value)}"]`:''}`:active?.id?`#${CSS.escape(active.id)}`:'');
  frame();
+ const viewport=routeWindow(app);
+ if(left!==undefined && viewport){viewport.scrollTo({left,behavior:'instant'});routeControls(app);}
  if(desc) document.querySelector<HTMLElement>(desc)?.focus({preventScroll:true});
+ else if(previous && previous===active)viewport?.focus({preventScroll:true});
 }
 function toast(text: string) { const el=document.querySelector<HTMLElement>('#toast')!; el.textContent=text; el.hidden=false; clearTimeout(toastTimer); toastTimer=window.setTimeout(()=>{el.hidden=true;},4700); }
 function modal(title: string, kicker: string, body: string, extra = '') {
@@ -371,6 +387,10 @@ app.addEventListener('change',e=>{
    if(key in defaultPrefs){prefs[key]=t.checked;write(prefsKey,prefs);if(key==='sound'&&t.checked)void unlockSound();updateWake();}
  }
 });
+app.addEventListener('scroll',e=>{
+ if((e.target as HTMLElement).classList?.contains('route-strip-window'))routeControls(app);
+},true);
+window.addEventListener('resize',()=>routeControls(app));
 app.addEventListener('keydown', e=>{
  const keyboard=e as KeyboardEvent;
  if(keyboard.target instanceof HTMLInputElement && keyboard.target.id==='picker-query'){
@@ -379,7 +399,7 @@ app.addEventListener('keydown', e=>{
  }
 });
 app.addEventListener('click',async e=>{
- const b=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]'); if(!b || b.disabled)return;
+ const b=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]'); if(!b || b.disabled || b.getAttribute('aria-disabled')==='true')return;
  const a=b.dataset.action, v=b.dataset.value ?? '';
  switch(a){
   case 'plan': navTo('plan'); break;
@@ -391,6 +411,9 @@ app.addEventListener('click',async e=>{
   case 'confirm-gps':closeModal();startGPS(false);break;
   case 'demo':startGPS(true);break;
   case 'demo-next':gps?.simulate();break;
+  case 'rail-prev':turnRoutePage(app,-1);break;
+  case 'rail-next':turnRoutePage(app,1);break;
+  case 'rail-focus':if(gps)followRoute(app,gps.tracker.snapshot());break;
   case 'restart-gps':gps?.open(true);updateWake();break;
   case 'stop-gps':stopGPS();break;
   case 'recent':navTo('recent');break;
