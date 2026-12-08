@@ -41,3 +41,130 @@
   .app .home-actions button { padding-inline: .4rem; }
   .app .dock-row { gap: .35rem; }
 }
+
+/* Keep passenger-state colors separate from the route lines' original colors. */
+:root {
+  color: #132842;
+  background: #e8eef8;
+  --navy: #132842;
+  --ink: #132842;
+  --accent: #09675b;
+  --accent2: #254fa5;
+  --green: #5b398d;
+  --amber: #854900;
+  --amber-bg: #fff3da;
+  --danger: #a02948;
+  --bg: #f0f5fc;
+  --surface2: #f7faff;
+  --border: #7689a6;
+  --thin: #c6d4e6;
+  --muted: #465d78;
+  --jp-column: 28rem;
+  --jp-blue-light: #e8f1ff;
+  --jp-teal-light: #d8f3ea;
+  --jp-violet-light: #f1ecfc;
+  --jp-violet: #4a3281;
+}
+body {
+  background: radial-gradient(ellipse at 5% 0%, #edf0fc, transparent 45%),
+    radial-gradient(ellipse at 95% 20%, #dceeea, transparent 50%), #e8eef8;
+}
+.app {
+  max-width: var(--jp-column);
+  background: linear-gradient(180deg, #eaf1fc, var(--bg) 28rem);
+}
+.place-bar {
+  max-width: var(--jp-column);
+  color: #fff;
+  background: #132842;
+  border-bottom: 1px solid #577490;
+}
+.place-bar > span {
+  padding: .18rem .75rem;
+  border: 1px solid #649d9e;
+  border-radius: 999px;
+  background: #1a454e;
+  color: #d5fff0;
+}
+.place-bar .place-switch, .app .top-reset {
+  color: #fff;
+  background: #1c3959;
+  border-color: #94b0cf;
+}
+.app .top {
+  padding-block-end: 1.2rem;
+  color: #fff;
+  background: radial-gradient(ellipse at 100% 0%, #27577f, transparent 68%),
+    linear-gradient(125deg, #132842 32%, #173858 67%, #164b52);
+  border-bottom: 4px solid #74c7b7;
+}
+.app .top h1 { color: #fff; font-size: clamp(1.85rem, 6vw, 2.15rem); letter-spacing: .015em; }
+.app .top .setup-intro { margin-top: .35rem; color: #daebfc; }
+.app .place-list { gap: .7rem; }
+.app .place-pick {
+  min-height: 4.2rem;
+  border-width: 1px 1px 1px 5px;
+  border-color: #90aade #90aade #90aade #254fa5;
+  background: var(--jp-blue-light);
+  color: #1a3878;
+  box-shadow: 0 4px 14px #13284210;
+}
+.app .place-pick[data-place="hk"] {
+  border-color: #ae9dd0 #ae9dd0 #ae9dd0 #63469b;
+  background: var(--jp-violet-light);
+  color: var(--jp-violet);
+}
+.app .place-pick span { color: inherit; }
+.app .home-actions .map-launcher {
+  background: var(--jp-blue-light); border-color: #97b1dc; color: #1a3878;
+}
+.app .home-actions [data-photo-open] {
+  background: var(--jp-violet-light); border-color: #b7a5db; color: var(--jp-violet);
+}
+.app .map-free { background: var(--jp-teal-light); border-color: #7bc8b7; color: #064e45; }
+.app .field { color: var(--ink); }
+.app .field :is(input,select) {
+  border-color: var(--border);
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 4px 14px #13284209;
+}
+.app .field input::placeholder { color: var(--muted); }
+.app .action.primary:not(:disabled) {
+  border-color: #075a50; background: #09675b; color: #fff;
+}
+.app .auto-route-next:not(:disabled) { border-color: #53398a; background: #53398a; }
+.app .auto-route-next:disabled { background: #e9e6f3; border-color: #aa9bc6; color: #4a4265; opacity: 1; }
+.app .auto-route-current { background: var(--jp-violet-light); border-left-color: #6547a0; color: var(--jp-violet); }
+.app .auto-route-summary-pill { background: var(--jp-violet-light); color: var(--jp-violet); }
+.app .auto-route-viewport { box-shadow: inset 0 1px 3px #13284210; }
+.app .journey-demo { background: var(--jp-blue-light); border-color: #8ea7cf; color: #1a3878; }
+.app .ride {
+  margin: .75rem .75rem 0;
+  padding: 1rem .75rem .8rem;
+  border: 1px solid #b6c6df;
+  border-top: 4px solid var(--accent);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 26px #13284212;
+}
+.app .mtr-stop.here small { color: #1a3878; background: var(--jp-blue-light); }
+.app .mtr-stop.next small { color: #744000; background: var(--amber-bg); }
+.app .mtr-stop.dest small { color: var(--jp-violet); background: var(--jp-violet-light); }
+.app .mtr-stop:is(.here,.next,.dest) small { border-radius: .45rem; padding: .1rem .24rem; }
+.app .dock {
+  left: max(0px,calc((100dvw - var(--jp-column)) / 2));
+  width: min(100dvw,var(--jp-column));
+  background: #f7faff;
+  box-shadow: 0 -4px 18px #13284214;
+}
+.app .dock.setup { width: 100%; box-shadow: none; }
+.app :is(button,a,summary,input,select):focus-visible, .place-bar button:focus-visible {
+  outline: 3px solid #254fa5;
+  outline-offset: 2px;
+}
+.app .top :is(button,a):focus-visible, .place-bar button:focus-visible { outline-color: #ffe192; }
+@media (min-width: 820px) {
+  :root { --jp-column: 36rem; }
+  .app, .place-bar { box-shadow: 0 0 48px #13284214; }
+}

@@ -2,8 +2,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const js = readFileSync(new URL('../_next/static/chunks/app/page-26001aa893165ba5-lite-map-v1.js', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../_next/static/css/cad505a5e67c3b4c-scroll-chain-v1.css', import.meta.url), 'utf8');
+const prefix = '/japan-train-reminder-rewrite/';
+function versionedAsset(urlPattern) {
+  const urls = new Set([...html.matchAll(urlPattern)].map((match) => match[1]));
+  assert.equal(urls.size, 1, 'Expected one deployed URL for this asset');
+  const asset = new URL([...urls][0], `https://example.test${prefix}`);
+  assert.equal(asset.origin, 'https://example.test');
+  assert.ok(asset.pathname.startsWith(prefix), 'Deploy under the original Pages base path');
+  assert.match(asset.searchParams.get('v') ?? '', /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/);
+  return readFileSync(new URL(`../${asset.pathname.slice(prefix.length)}`, import.meta.url), 'utf8');
+}
+const js = versionedAsset(/\bsrc="([^"]+\/_next\/static\/chunks\/app\/page-[^"/?]+-lite-map-v1\.js(?:\?[^"<>]*)?)"/g);
+const css = versionedAsset(/\bhref="([^"]+\/_next\/static\/css\/[^"/?]+-scroll-chain-v1\.css(?:\?[^"<>]*)?)"/g);
+const override = versionedAsset(/\bhref="([^"]+\/original-readability\.css(?:\?[^"<>]*)?)"/g);
 
 // Root region buttons remain static and unchanged; Japanese navigation retains its stop confirmation.
 assert.match(html, /data-place="jp"><strong>日本<\/strong>/);
@@ -26,6 +37,5 @@ assert.match(js, /data-photo-open":"on"/);
 assert.match(js, /accept:"image\/\*"/);
 assert.match(css, /\.place-switch\{width:44px;height:44px;min-height:44px/);
 assert.match(css, /\.station-map-close\{width:44px;height:44px;min-height:44px/);
-assert.match(html, /japan-entry-map-20261208-b2/);
-assert.match(html, /japan-entry-map-20261208-g2/);
-console.log('PASS japan-entry.test.mjs: 16 invariant assertions');
+assert.match(override, /\.app \.map-free \{\s*width: 100%; min-height: 52px/);
+console.log('PASS japan-entry.test.mjs: referenced assets, entry controls, and map invariants');

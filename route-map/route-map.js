@@ -182,6 +182,7 @@
     select.replaceChildren();
     setOption(select, '', message, true);
     select.value = '';
+    select.disabled = true;
   }
 
   function renderRouteDiagram(route) {

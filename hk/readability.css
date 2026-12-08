@@ -50,3 +50,100 @@ html[data-text-size="large"] { font-size: 21px; }
 @media (max-width: 370px) {
   .alert-add { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* HK visual finish: additive layer; route colours and station data stay intact. */
+:root {
+  --navy: #132842; --accent: #09675b; --accent2: #254fa5;
+  --bg: #f0f5fc; --surface: #fff; --surface2: #e8f1ff;
+  --ink: #132842; --muted: #465b75; --border: #91a5c0; --thin: #d3deee;
+  --amber: #854900; --amberBg: #fff2da; --green: #09675b; --danger: #a02948;
+  --shadow: #13284212; --lilac: #f1ecfc; --tealBg: #e8f5f1;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #c6dcff; --accent: #75dfc8; --accent2: #a8c6ff;
+  --bg: #101c2e; --surface: #192a40; --surface2: #203550;
+  --ink: #edf4ff; --muted: #bacbe2; --border: #6a829f; --thin: #3c526e;
+  --amber: #ffcf88; --amberBg: #42321e; --green: #75dfc8; --danger: #ffacc1;
+  --shadow: #00000030; --lilac: #2d2948; --tealBg: #173e3c;
+}
+body { background: radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--accent2) 9%, transparent), transparent 46%), var(--bg); }
+.app { padding-left: 16px; padding-right: 16px; }
+.page-back { background: var(--surface); border-color: var(--thin); box-shadow: none; }
+.topbar { padding: 18px 2px 20px; }
+.brand-icon { border-color: var(--thin); border-radius: 14px; }
+.brand h1 { letter-spacing: -.035em; font-weight: 850; }
+.brand p { max-width: 25em; }
+.icon-btn { background: var(--lilac); border-color: var(--thin); color: var(--accent2); }
+.card { border-color: var(--thin); border-radius: 20px; box-shadow: 0 6px 22px var(--shadow); margin-bottom: 16px; padding: 18px; }
+.card-title, .alerts-head h2 { letter-spacing: .015em; }
+#plannerCard { border-top: 4px solid var(--accent2); }
+#alertCard { border-top: 4px solid var(--amber); }
+.select, .mini-select { background-color: var(--surface); border-color: var(--border); }
+.field-label { color: var(--muted); }
+.route-summary { background: var(--surface2); border-color: var(--thin); border-left-color: var(--accent2); padding: 14px; }
+.route-summary b { color: var(--accent2); }
+.time-chip { background: var(--tealBg); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--thin)); }
+.reverse-direction { background: var(--lilac); border-color: color-mix(in srgb, var(--accent2) 30%, var(--thin)); }
+.button.primary, .button.primary.is-busy, .button.primary.is-tracking {
+  background: linear-gradient(120deg, #09675b, #0d7b6c); border-color: #09675b;
+  color: #fff; box-shadow: 0 4px 12px #09675b26;
+}
+.button.stop { background: #a02948; border-color: #a02948; color: #fff; }
+.button.stop:disabled { background: var(--surface2); border-color: var(--thin); color: var(--muted); opacity: 1; filter: none; box-shadow: none; }
+.journey-visual-card { padding: 0; border-top: 4px solid var(--accent); }
+.journey-visual-head { padding: 16px 18px; }
+.journey-visual-card.is-collapsed { padding: 12px 18px !important; }
+.journey-visual-card.is-collapsed .journey-visual-head { padding: 0; }
+.journey-cues { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: .8rem; font-weight: 750; line-height: 1.5; }
+.journey-cues span { padding: 3px 7px; border: 1px solid var(--thin); border-radius: 7px; }
+.cue-location { color: var(--accent2); background: var(--surface2); }
+.cue-next { color: var(--accent); background: var(--tealBg); }
+.cue-transfer { color: var(--amber); background: var(--amberBg); }
+.progress-station { width: 105px; }
+.progress-station.current b, .progress-station.current small { color: var(--accent2); }
+.progress-station.future { width: 86px; }
+.progress-station.future .progress-node::before { border-color: var(--accent); border-radius: 3px; transform: rotate(45deg); }
+.progress-station.future small { color: var(--accent); }
+.alerts-head > span { font-size: .85rem; font-weight: 750; background: var(--amberBg); color: var(--amber); padding: 4px 9px; border-radius: 999px; }
+.alert-add .example-select { color: var(--ink); background-color: var(--surface); }
+#addAlert { background: var(--amberBg); border-color: color-mix(in srgb, var(--amber) 40%, var(--thin)); color: var(--amber); }
+.alert-item { border-color: var(--thin); background: var(--surface2); padding: 12px; }
+.alert-item.is-transfer-alert { background: var(--lilac); border-left: 4px solid var(--amber); }
+.alert-item.is-transfer-alert small { color: var(--amber); font-weight: 750; }
+.alert-item.is-transfer-alert .alert-order-badge { background: var(--amber); color: var(--surface); }
+.alert-item.is-current-alert { border-color: var(--accent2); background: var(--surface2); }
+.alert-move-btn { background: var(--surface2); color: var(--accent2); border-color: var(--border); }
+.alert-voice-btn { color: var(--accent2); border-radius: 8px; }
+.delete-btn { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--thin)); }
+.gear-panel { border-top: 4px solid var(--accent2); }
+.segmented button.active, .view-tabs button[aria-selected="true"] { background: #254fa5; border-color: #254fa5; color: #fff; }
+.panel-back { background: var(--surface2); border-color: var(--thin); }
+.app footer a { background: var(--surface) !important; color: var(--navy) !important; border-color: var(--thin) !important; }
+.footer { padding: 4px 2px 10px; }
+button, a, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid var(--accent2); outline-offset: 3px; }
+@media (max-width: 480px) {
+  .app { padding-left: 12px; padding-right: 12px; }
+  .card { padding: 15px; }
+  .journey-visual-card { padding: 0; }
+  .brand { gap: 8px; }
+  .brand h1 { font-size: 1.22rem; }
+  .brand p { font-size: .78rem; }
+  .journey-visual-head { padding: 14px 15px; }
+  .journey-cues { font-size: .75rem; gap: 4px; }
+  .time-line { min-width: 0; }
+  .time-button #timeNote { font-size: .85rem; line-height: 1.5; }
+  .alert-mode-wrap { align-items: stretch; }
+  .alert-mode-wrap .mini-select { min-width: 0; width: auto; }
+  .station-picker-buttons { flex-wrap: wrap; }
+  .station-picker button { flex: 1 1 100px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
+  .button.stop:not(:disabled), .button.stop:not(:disabled)::before { animation: none; }
+}
+
+/* A translated fixed toast can still peek into the viewport at large text sizes. */
+.toast { visibility: hidden; pointer-events: none; }
+.toast.show { visibility: visible; }

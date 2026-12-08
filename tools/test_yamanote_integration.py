@@ -26,7 +26,8 @@ def main() -> None:
     verified_count = sum(route.get("confidence") == "verified" for route in route_index.values())
     missing_count = sum(route.get("confidence") != "verified" for route in route_index.values())
     assert index["categories"] == {"candidate": 0, "verified": verified_count, "missing": missing_count}
-    assert (verified_count, missing_count) == (785, 27)
+    # The N02-2025 integration closed the remaining 27 geometry gaps.
+    assert (verified_count, missing_count) == (812, 0)
 
     yamanote = route_map["x9042"]
     names = [station["name"] for station in yamanote["stations"]]
@@ -76,7 +77,9 @@ def main() -> None:
     assert "smoothFactor: item.properties.geometrySource === 'OpenStreetMap' ? 0 : 1" in map_js
     assert "OpenStreetMap contributors" in map_js and "ODbL 1.0" in map_js
     assert 'value="official"' in html and 'value="site"' in html
-    assert "osm-derived/README.md" in html and "yamanote-osm-20261207-1" in html
+    assert 'href="../data/osm-derived/README.md"' in html
+    assert (DATA / "osm-derived" / "README.md").is_file()
+    assert 'src="./map-picker.js?v=' in html
 
     print("PASS: route counts, x9042 30 station identities, two closed OSM loops, source/bbox/license metadata, p1529/p1531 preservation, and map integration smoke checks")
 

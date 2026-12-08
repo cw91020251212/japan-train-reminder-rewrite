@@ -6,7 +6,7 @@ const html = readFileSync(new URL('./line-browser.html', import.meta.url), 'utf8
 const css = readFileSync(new URL('./route-map.css', import.meta.url), 'utf8');
 
 test('line browser keeps accessible compact return and its local photo/search flow', () => {
-  assert.match(html, /route-map\.css\?v=original-access-1/);
+  assert.match(html, /<link[^>]*rel="stylesheet"[^>]*href="\.\/route-map\.css(?:\?[^"\s]*)?"/);
   assert.match(html, /class="back-link"[^>]*aria-label="返回終點提醒器"[^>]*>←<\/a>/);
   for (const id of ['photo-camera-button', 'photo-library-button', 'photo-status', 'photo-results', 'station-search', 'category-filter', 'company-filter', 'line-filter', 'station-sequence', 'origin-select', 'destination-select']) {
     assert.match(html, new RegExp(`id="${id}"`), `${id} remains available`);
