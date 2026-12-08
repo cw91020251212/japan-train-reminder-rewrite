@@ -23,3 +23,20 @@
 .gps-transfer-demo .gps-demo-toolbar [hidden] { display:none; }
 .gps-transfer-demo .gps-demo-toolbar .button { white-space:normal; padding-inline:.5rem; }
 .gps-transfer-demo .section-id .journey-segment { margin:0; letter-spacing:normal; }
+
+.journey-change .journey-await { font-weight:750; padding-top:.5rem; border-top:1px solid #a77a46; }
+.journey-missed { margin:.5rem 0; }
+.custom-journey { margin-top:1rem; }
+.custom-journey h3 { margin:0; }
+.custom-journey-legs { list-style:none; padding:0; margin:.75rem 0; display:grid; gap:.625rem; }
+.custom-leg { margin:0; padding:.75rem; border:1px solid #81957a; border-radius:.75rem; min-width:0; }
+.custom-leg legend { font-size:1.125rem; font-weight:800; padding:0 .25rem; }
+.custom-leg .station-fields { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; gap:.5rem; }
+.custom-leg .chooser { width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.custom-leg .custom-direction { margin-top:.75rem; }
+.custom-leg .custom-direction p { margin:.25rem 0; }
+.custom-leg .text-button { min-height:44px; }
+.custom-journey>.button { width:100%; }
+@media (max-width:420px) {
+  .custom-leg .station-fields { grid-template-columns:1fr; }
+}

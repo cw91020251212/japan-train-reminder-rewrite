@@ -1,7 +1,7 @@
 import {type Stop} from './core.ts';
 import {type Reading} from './location.ts';
 
-export type RouteReading = Pick<Reading,'signal'|'index'> & {pendingFrom?:number};
+export type RouteReading = Pick<Reading,'signal'|'index'> & {pendingFrom?:number; observed?:ReadonlySet<number>};
 export type StopProgress = 'before'|'here'|'last'|'next'|'future'|'start';
 const ALL_VISIBLE_LIMIT=6;
 export function stopProgress(n: number, r: RouteReading): StopProgress {
@@ -13,7 +13,7 @@ export function stopProgress(n: number, r: RouteReading): StopProgress {
 }
 export function stopTags(n: number, size: number, r: RouteReading): string {
   const state=stopProgress(n,r);
-  const label=state==='here'?'附近車站':state==='last'?'上次確認站':state==='next'?'沿線下一站':state==='before'?'已過':'';
+  const label=state==='here'?'附近車站':state==='last'?'上次確認站':state==='next'?'沿線下一站':state==='before'?(r.observed?(r.observed.has(n)?'曾定位':'定位未確認'):'已過'):'';
   const endpoint=n===0?'上車站':n===size-1?'落車站':'';
   return [label,endpoint].filter(Boolean).join(' · ');
 }
