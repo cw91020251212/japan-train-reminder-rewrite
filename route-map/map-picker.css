@@ -335,4 +335,9 @@ body.map-fullscreen:not(.embedded) .standalone h1 {
   max-height: min(42dvh, 280px);
   box-shadow: 0 8px 24px rgba(36, 52, 92, .18);
 }
-#map { min-height: 34dvh; }
+/* Fill the iframe, not the phone viewport, so the footer is not clipped under the dialog heading. */
+html, body { height: 100%; min-height: 0; }
+body { height: 100%; max-height: 100%; }
+.tools { flex: 0 1 auto; min-height: 0; max-height: 46%; overflow: auto; }
+#map { flex: 1 1 0; min-height: 0; }
+.selection { flex: 0 0 auto; }
