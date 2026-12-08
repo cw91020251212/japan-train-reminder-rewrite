@@ -27,9 +27,9 @@
   <meta name="twitter:description" content="查看日本車站與真實鐵路線，分享目前地圖視角。">
   <meta name="twitter:image" content="https://cw91020251212.github.io/japan-train-reminder-rewrite/route-map/social-preview-rail-icon-v5.png">
   <link rel="stylesheet" href="../leaflet/leaflet.css">
-  <link rel="stylesheet" href="./map-picker.css?v=route-map-assets-20261208-e1">
+  <link rel="stylesheet" href="./map-picker.css?v=route-map-assets-20261208-f1">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=route-map-assets-20261208-e1" type="module"></script>
+  <script src="./map-picker.js?v=route-map-assets-20261208-f1" type="module"></script>
 </head>
 <body>
   <header class="tools">
@@ -42,11 +42,11 @@
     <section id="line-panel" class="line-panel" aria-label="起點沿線落車站" hidden>
       <div class="line-panel-head">
         <strong>沿線落車站</strong>
+        <button type="button" id="line-list-toggle" aria-expanded="false" aria-controls="search-results">沿線站</button>
         <label class="sr-only" for="line-chooser">選擇路線</label>
         <select id="line-chooser" aria-label="選擇路線" hidden></select>
       </div>
       <p id="line-panel-hint"></p>
-      <button type="button" id="line-list-toggle" aria-expanded="false" aria-controls="search-results">沿線站</button>
     </section>
     <section class="geometry-controls" aria-label="地圖顯示模式">
       <label for="geometry-source">地圖模式</label>
