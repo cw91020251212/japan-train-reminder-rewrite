@@ -340,12 +340,28 @@ body.map-fullscreen:not(.embedded) .standalone h1 {
 /* Fill the iframe, not the phone viewport, so the footer is not clipped under the dialog heading. */
 html, body { height: 100%; min-height: 0; }
 body { height: 100%; max-height: 100%; }
-.tools { flex: 0 1 auto; min-height: 0; max-height: 46%; overflow: auto; }
+.tools { flex: 0 0 auto; min-height: 0; max-height: none; overflow: visible; }
 #map { flex: 1 1 0; min-height: 0; }
 .selection { flex: 0 0 auto; }
-.line-panel { margin: 4px 0 0; padding: 6px 8px; }
+.line-panel { margin: 0; padding: 6px 8px; }
 #line-panel-hint { margin: 2px 0 0; font-size: 13px; line-height: 1.3; }
 .geometry-controls { margin-top: 4px; padding: 4px 8px; }
 .geometry-controls select { min-height: 36px; font-size: 15px; }
-body.has-station .tools { flex: 0 0 auto; max-height: none; overflow: visible; }
-body.has-station #map { flex: 0 0 auto; height: 220px; min-height: 168px; max-height: 32%; }
+/* The line panel floats on the map so choosing a station does not change the map's height. */
+#line-panel {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: calc(100% + 6px);
+  z-index: 6;
+  box-shadow: 0 4px 14px rgba(36, 52, 92, .16);
+}
+#map-status { height: 1.4em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.selection #selected-name,
+.selection #selected-name:empty { display: block; min-height: 22px; }
+#origin-label,
+#origin-label[hidden] { display: block !important; visibility: hidden; min-height: 16px; }
+#origin-label:not([hidden]) { visibility: visible; }
+.destination-line,
+.destination-line[hidden] { display: flex !important; visibility: hidden; min-height: 32px; }
+.destination-line:not([hidden]) { visibility: visible; }
