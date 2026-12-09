@@ -128,8 +128,14 @@ test('patch is idempotent, fails closed and leaves tracker and alert function by
   const dir=mkdtempSync(join(tmpdir(),'jtr-feed-'));
   try{
     const path=join(dir,'bundle.js');writeFileSync(path,base);
-    execFileSync('python3',['tools/patch_live_location.py',path],{cwd});const once=readFileSync(path,'utf8');assert.equal(once,bundle);
-    execFileSync('python3',['tools/patch_live_location.py',path],{cwd});assert.equal(readFileSync(path,'utf8'),once);
+    // Each release layers on the previous one. Rebuild the whole shipped host
+    // without weakening either the earlier feed bridge or its idempotence check.
+    const patches=['patch_live_location.py','patch_map_quick_access.py','patch_jp_map_bookmark.py'];
+    for(const patch of patches){
+      execFileSync('python3',[`tools/${patch}`,path],{cwd});const once=readFileSync(path,'utf8');
+      execFileSync('python3',[`tools/${patch}`,path],{cwd});assert.equal(readFileSync(path,'utf8'),once);
+    }
+    assert.equal(readFileSync(path,'utf8'),bundle);
     execFileSync('python3',['tools/patch_journey_map_payload.py',path],{cwd});
     writeFileSync(path,'invalid bundle');assert.throws(()=>execFileSync('python3',['tools/patch_live_location.py',path],{cwd,stdio:'pipe'}));
     assert.equal(readFileSync(path,'utf8'),'invalid bundle');

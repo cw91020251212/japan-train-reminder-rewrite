@@ -50,3 +50,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* First-class entry actions, not a second map. Sticky within the itinerary so
+   its native buttons remain reachable while reading the original long route. */
+.app .jtr-map-quick-actions { position:sticky; top:4.1rem; z-index:12; display:grid; grid-template-columns:minmax(0,1fr); gap:.35rem; margin:.45rem 0 .65rem; padding:.45rem; background:#fff; border:1px solid #a9bdc9; border-radius:12px; box-shadow:0 2px 7px #18384d14; min-width:0; }
+.app > .jtr-map-quick-actions { margin-inline:.65rem; }
+.app .jtr-map-quick-actions .jtr-map-quick { width:100%; min-width:0; min-height:56px; margin:0; padding:.65rem .45rem; font-size:1.12rem; line-height:1.35; font-weight:850; white-space:normal; overflow-wrap:anywhere; background:#086556; color:#fff; border:2px solid #064d43; border-radius:10px; }
+.app .jtr-map-quick-actions .jtr-journey-map-button { width:100%; min-height:44px; margin:0; padding:.35rem .45rem; font-size:1rem; line-height:1.35; white-space:normal; }
+.app .jtr-map-quick-note { margin:0; font-size:.9rem; line-height:1.35; color:#385166; overflow-wrap:anywhere; }
+.app .jtr-map-quick-actions button:focus-visible { outline:3px solid #bf6b00; outline-offset:3px; }
+@media(max-width:380px) { .app .jtr-map-quick-actions { top:4.5rem; padding:.35rem; } }
+@media(max-height:600px) { .app .jtr-map-quick-actions { position:static; } }
+[data-jtr-large] .app .jtr-map-quick-actions { position:static; }

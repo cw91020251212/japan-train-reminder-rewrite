@@ -95,6 +95,13 @@ def setup(page):
 
 
 def visible_action(page):
+    # During a ride the primary shortcut opens the already-selected full map;
+    # this must not be the combined 'start' button (that would alter the case).
+    running = page.locator('[data-jtr-map-quick="open"]:visible')
+    if running.count():
+        expect(running).to_have_count(1)
+        expect(running).to_be_enabled()
+        return running
     action = page.locator('[data-open-journey-map]:visible')
     if not action.count():
         action = page.get_by_role('button', name='全程地圖', exact=True).filter(visible=True)
