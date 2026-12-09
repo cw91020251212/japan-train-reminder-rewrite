@@ -2,6 +2,8 @@
 
 2026-12-10 · [原 GitHub Pages](https://cw91020251212.github.io/japan-train-reminder-rewrite/)
 
+現行介面在讀票後直接列出可用行程和車費建議。操作、程式及最新驗收請看[車票直接用嚟設定行程](ticket-action-handoff.md)；下文保留上一次車資版本的畫面及驗收紀錄。
+
 讀到金額式車票後，站名核對頁會顯示票面日圓。上落車站確認後，比較所選公司嘅普通紙票價。票價不足會顯示落車站、車資同差額，例如大阪地鐵東三国至天王寺，¥100 票面對 ¥290 成人紙票，畫面顯示「差 ¥190」。仍可揀呢個站設定提醒。 [1]
 
 ## 喺手機揀站
@@ -35,11 +37,11 @@
 ```sh
 node --test tools/*.test.mjs route-map/*.test.mjs route-map/ticket-parser.test.cjs route-map/tests/*.test.cjs route-map/tests/*.test.mjs
 python3 tools/build_chuo_service.py --check
-BASE=<本機或原公開網址> OUT=<新資料夾> python3 tools/ticket-fare.browser.py
+BASE=<本機或原公開網址> python3 tools/ticket-action.browser.py
 BASE=<本機或原公開網址> OUT=<新資料夾> python3 tools/ticket-gemini.browser.py
 ```
 
-票價瀏覽器測試同時紀錄真地圖按站同用真實目錄站號測試 iframe 回填，兩者喺結果內明確分開。Gemini 專項測試用合成文字，不登入或上傳。OCR 圖測試用專案票圖，不使用乘客實票。
+`tools/ticket-fare.browser.py` 保留上一版歷史重現方式，舊介面斷言唔適用於現行介面。Gemini 專項測試用合成文字，不登入或上傳。OCR 圖測試用專案票圖，不使用乘客實票。
 
 ## 2026-12-10 正式站驗收
 

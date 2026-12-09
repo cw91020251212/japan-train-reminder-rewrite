@@ -2,6 +2,8 @@
 
 2026-12-10 · Manus AI · [原有 GitHub Pages 網站](https://cw91020251212.github.io/japan-train-reminder-rewrite/)
 
+現行操作見[車票直接用嚟設定行程](ticket-action-handoff.md)。以下記錄的是讀票及 Gemini 備援早期版本，舊「核對車票」畫面、純文字結果和逐圖斷言只適用當時版本。
+
 舊版有時其實讀到車站名，只係認唔到兩個站之間嘅箭嘴。用一張印有「東京 → 横浜」嘅示意票測試，舊版 OCR 有「東京 横浜」，行程卻冇上車站亦冇落車站。今次直接改原網站：當只讀到兩個可信站名，乘客可以揀「東京 → 横浜」或「横浜 → 東京」，唔使輸入日文。程式唔會因為東京印喺左邊，就當乘客喺東京上車。
 
 ## 乘客點用
@@ -77,7 +79,7 @@ node --test tools/*.test.mjs route-map/*.test.mjs route-map/ticket-parser.test.c
 python3 tools/build_chuo_service.py --check
 ```
 
-要試影相入口，先喺本機提供同 GitHub Pages 一樣嘅目錄路徑，再執行 `BASE=<網站網址> OUT=<新結果目錄> python3 tools/ticket-ocr.browser.py`。需要 Playwright、Chromium，以及專案自帶嘅模型和圖片。測試會經真正揀相入口送圖，唔會預先填入 OCR 文字。原有手機返回測試係 `tools/original-history.browser.py`。測試素材只供軟件測試，唔係車票。
+要重現本節歷史版本嘅影相畫面，先切到對應提交，再執行 `BASE=<網站網址> OUT=<新結果目錄> python3 tools/ticket-ocr.browser.py`。現行手機 OCR 請用 `CASES=local-image BASE=<網站網址> python3 tools/ticket-action.browser.py`。兩者都需要 Playwright、Chromium 和專案自帶嘅模型同圖片，會經真揀相入口送圖，唔會預先填入 OCR 文字。原有手機返回測試係 `tools/original-history.browser.py`。測試素材只供軟件測試，唔係車票。
 
 今次測試唔包括乘客嘅原相、實體手機鏡頭、自動對焦、iPhone Safari 或 HEIC 全機型兼容性。逆光、起皺、失焦或資料庫未收錄嘅站仍可能讀唔到；未有足夠實票量度日常成功率。要跟進一張常認錯嘅票，只需保留票種、站名、方向及相關欄位，遮住姓名、訂位編號、QR／條碼同付款資料。
 

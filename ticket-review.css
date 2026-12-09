@@ -31,3 +31,6 @@
 .jtr-fare-card [data-ticket-fare-status=within]{color:#104a3c;border-left:4px solid #2c795e;background:#e8f6ee}.jtr-fare-card [data-ticket-fare-status=estimate-within]{border-left:4px solid #4a779f;background:#eef6ff}
 .jtr-fare-card .jtr-fare-verdict{font-size:1.13em;font-weight:800}.jtr-fare-card a{color:#0a4870;display:inline-flex;align-items:center;min-height:44px;padding:0 .25rem;text-decoration:underline}
 .jtr-fare-card details{margin-top:.45rem}.jtr-fare-card summary{cursor:pointer;font-weight:750;min-height:44px;padding:.45rem 0}.jtr-fare-card h3,.jtr-fare-card h4{margin:.5rem 0 .3rem;font-size:1em}.jtr-fare-card ul{list-style:none;padding:0;margin:0 0 .55rem;display:grid;gap:.25rem}.jtr-fare-card li{padding:0}.jtr-fare-card li button{display:block;width:100%}.jtr-fare-card li span{display:block;border-bottom:1px solid #dce5e5;padding:.35rem .25rem}
+.jtr-ticket-review .jtr-ticket-input-source{display:inline-block;color:#466070;margin:0 0 .35rem}
+.jtr-ticket-review [data-ticket-accept=route]{text-align:start;padding:.55rem .65rem}.jtr-ticket-review [data-ticket-accept=route] strong,.jtr-ticket-review [data-ticket-accept=route] span{display:block}.jtr-ticket-review [data-ticket-accept=route] span{font-weight:500;line-height:1.45}
+.app .jtr-ticket-review .jtr-fare-card{margin:.5rem 0;border-width:1px;padding:.55rem;scroll-margin-top:4rem}

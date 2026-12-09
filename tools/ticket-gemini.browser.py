@@ -4,6 +4,7 @@ BASE=<GitHub Pages or local URL> OUT=<evidence directory> python3 tools/ticket-g
 """
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -106,7 +107,8 @@ def run(browser, width, height, large, mode, name):
         paste(page, '```text\n乗車券\n東京 → 新宿\n```')
         review = page.locator(REVIEW)
         expect(review.locator('[data-ticket-source=gemini]')).to_be_visible()
-        expect(review.locator('dd')).to_have_text(['東京', '新宿'])
+        expect(review.locator('dl,pre')).to_have_count(0)
+        expect(review.locator('[data-ticket-accept=route]').filter(has_text='丸ノ内線')).to_have_count(1)
         assert page.locator('[data-destination-input]').input_value() == initial_destination
         expect(page.locator(GPS)).to_have_count(0)
         page.go_back()
@@ -114,41 +116,28 @@ def run(browser, width, height, large, mode, name):
         assert page.evaluate('JTRHistory.layers') == ['jp']
         page.go_forward()
         expect(review).to_be_visible()
-        review.locator('[data-ticket-accept]').tap()
+        review.locator('[data-ticket-accept=route]').filter(has_text='丸ノ内線').tap()
         expect(review).to_have_count(0)
-        expect(page.locator('[data-journey-stations]')).to_contain_text('上車站 東京')
-        expect(page.locator('[data-journey-stations]')).to_contain_text('落車站 新宿')
-        expect(page.locator('[data-ticket-gemini-map]')).to_be_visible()
-        expect(page.locator(READY)).to_have_count(0)
+        expect(page.locator('[data-journey-stations]')).to_contain_text(re.compile('東京.*新宿'))
+        expect(page.locator('[data-ticket-gemini-route]')).to_have_count(0)
+        expect(page.locator('.journey-line')).to_contain_text('丸ノ内線')
+        expect(page.locator('[data-jtr-map-quick=start]')).to_be_visible()
         page.wait_for_function("!JTRHistory.layers.includes('ticket-review')")
         page.go_forward()
         page.wait_for_function("!JTRHistory.layers.includes('ticket-review')")
         expect(review).to_have_count(0)
         assert not page.evaluate('history.state.__jtrNavigation.layers.includes("ticket-review")')
-        page.locator('[data-ticket-gemini-route]').tap()
-        choices = page.locator('.journey-choices button')
-        expect(choices.first).to_be_visible()
-        expect(page.locator('.journey-choices .active')).to_have_count(0)
-        choices.get_by_text('山手線', exact=False).tap()
-        expect(page.locator('.journey-line')).to_contain_text('山手線')
-        expect(page.locator('.journey-stop-choice')).to_be_visible()
+        expect(page.locator('.journey-line')).to_contain_text('丸ノ内線')
     elif mode == 'direction':
-        paste(page, '乗車券\n東京 横浜')
+        paste(page, '東京メトロ\n乗車券\n東京 新宿\n路線：丸ノ内線')
         review = page.locator(REVIEW)
-        expect(review.locator('[data-ticket-accept]')).to_have_count(0)
-        expect(review.locator('[data-ticket-direction]')).to_have_text(['東京 → 横浜', '横浜 → 東京'])
+        expect(review.locator('[data-ticket-direction] strong')).to_have_text(['東京 → 新宿', '新宿 → 東京'])
         assert page.locator('[data-destination-input]').input_value() == initial_destination
         expect(page.locator(GPS)).to_have_count(0)
-        review.get_by_role('button', name='横浜 → 東京', exact=True).tap()
-        expect(page.locator('[data-journey-stations]')).to_contain_text('上車站 横浜')
-        expect(page.locator('[data-journey-stations]')).to_contain_text('落車站 東京')
+        review.locator('[data-ticket-direction="1"]').tap()
+        expect(page.locator('[data-journey-stations]')).to_contain_text(re.compile('新宿.*東京'))
         expect(page.locator('[data-ticket-gemini-route]')).to_have_count(0)
-        page.locator('[data-ticket-gemini-map]').tap()
-        expect(page.locator(MAP)).to_be_visible()
-        page.go_back()
-        expect(page.locator(MAP)).to_have_count(0)
-        expect(page.locator('[data-journey-stations]')).to_contain_text('上車站 横浜')
-        expect(page.locator('[data-journey-stations]')).to_contain_text('落車站 東京')
+        expect(page.locator('.journey-line')).to_contain_text('丸ノ内線')
     elif mode == 'invalid':
         for value in ('   ', '<script>window.__ticketExecuted=1</script>\n'+PAYLOAD,
                       '{"departureStation":"東京"}', '駅\n' * 102):
@@ -162,14 +151,14 @@ def run(browser, width, height, large, mode, name):
             expect(review.locator('[data-ticket-accept], [data-ticket-direction]')).to_have_count(0)
             expect(review.locator('[data-ticket-source=gemini]')).to_be_visible()
             if value.startswith('入場券'):
-                expect(review.locator('h2')).to_have_text('入場券')
+                expect(review.locator('h2')).to_have_text('未能用呢張票設定行程')
                 review.locator('[data-ticket-map-fallback]').tap()
                 expect(page.locator(MAP)).to_be_visible()
                 page.go_back()
                 expect(page.locator(MAP)).to_have_count(0)
                 expect(review).to_have_count(0)
             else:
-                review.get_by_role('button', name='唔用呢張', exact=True).tap()
+                review.get_by_role('button', name='取消', exact=True).tap()
                 page.wait_for_function("!JTRHistory.layers.includes('ticket-review')")
         assert page.locator('[data-destination-input]').input_value() == initial_destination
     else:
@@ -179,7 +168,7 @@ def run(browser, width, height, large, mode, name):
             chooser.value.set_files({'name': 'not-a-ticket.png', 'mimeType': 'image/png', 'buffer': b'Test only; invalid image bytes.'})
             expect(page.locator('.ocr-status')).to_contain_text('改用 Gemini', timeout=20000)
         else:
-            chooser.value.set_files(str(Path(__file__).with_name('ticket-ocr-fixtures') / 'normal.png'))
+            chooser.value.set_files(str(Path(__file__).with_name('ticket-ocr-fixtures') / 'admission.png'))
             expect(page.locator(REVIEW)).to_be_visible(timeout=45000)
             expect(page.locator('[data-ticket-source]')).to_have_count(0)
             page.locator('[data-ticket-gemini-retry]').tap()

@@ -16,7 +16,8 @@ test('Gemini 只取有限長度的純文字或整段純文字標記',()=>{
  for(const [input,want] of [[` ${raw} `,raw],[`\x60\x60\x60text\r\n${crlf}\r\n\x60\x60\x60`,crlf],[`\x60\x60\x60\n${raw}\n\x60\x60\x60`,raw]])assert.equal(readGeminiText(input),want);
  for(const input of [null,{},'', '  ', '車'.repeat(maxExternalLength+1), '駅\n'.repeat(maxExternalLines+1), '<b>乗車券</b>\n東京 → 横浜','{"arrivalStation":"横浜"}', '["東京","横浜"]', '\u202e東京', '\u0000東京',`\x60\x60\x60js\n${raw}\n\x60\x60\x60`])assert.equal(readGeminiText(input),'',String(input).slice(0,30));
  assert.match(geminiPrompt,/不要新增照片上沒有的/);
- assert.match(geminiPrompt,/不要抄錄姓名/);
+ assert.match(geminiPrompt,/不要抄錄[^。]*座位[^。]*姓名/);
+ assert.match(geminiPrompt,/只為金額式普通車票查價/);
 });
 test('外部文字無主要比對提示；不明站名、方向和票種仍由本地 parser 限制',()=>{
  const cases=[['乗車券\n東京 → 横浜','東京','横浜',0],['乗車券\n東京 横浜',null,null,2],['入場券\n東京 → 横浜',null,null,0],['乗車券\n未收錄牌坊 → 純虛構站',null,null,0],['領収書\n東京 230 円',null,null,0]];

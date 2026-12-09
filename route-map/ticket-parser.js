@@ -317,6 +317,13 @@
     const fareOperators = unique([...lines.join('\n').matchAll(operators)].map((m) => m[0]), (s) => s.toLowerCase());
     const fareUse = money.yen && !classification.sample && !classification.refund && !classification.mixed && !classification.open && !conflicting && !warnings.includes('direction-not-printed') && !(adult && child) && !specialFare.test(lines.join('\n')) && !zone.test(lines.join('\n')) && !lines.some((s) => nonFareAmount.test(s)) && !uniqueReservation.trainName && !arrivals.length && !segments.length && !directionChoices.length
       ? 'amount' : null;
+    const routeLabel = /^(?:経由|路線|経路|ROUTE|VIA)[:=]?/iu;
+    const routeHints = lines.flatMap((line,i) => {
+      if (!routeLabel.test(line)) return [];
+      if (line.replace(routeLabel,'')) return [line];
+      const next = lines[i+1];
+      return next && !metadata.test(next) && !arrow.test(next) && !Object.values(labels).some(label => label.test(next)) ? [line.replace(/[:=]$/u,'')+':'+next] : [];
+    });
     const result = { schemaVersion: 1, rawText: raw, normalizedText: lines.join('\n'), ticketKind: classification.kind,
       printedSegments: segments, endpointCandidates, stationCandidates, directionChoices, reservation: uniqueReservation,
       direction: segments.length === 1 && !blocked ? segments[0].direction : 'unspecified',
@@ -324,7 +331,7 @@
       fareZoneText: fareZoneText.length === 1 ? fareZoneText[0] : null,
       fareYen: money.yen, fareUse, farePassenger: passenger, fareOperators, fareDate: money.yen ? fareDate(lines, uniqueReservation) : null,
       primaryEvidence,
-      routeHints: lines.filter((line) => /^(?:経由|路線|経路|ROUTE|VIA)[:=]?/iu.test(line)),
+      routeHints,
       // Route text is retained but never interpreted as a separate travel endpoint.
     };
     result.interpretation = toInterpretation(result);

@@ -2,6 +2,8 @@
 
 2026-12-10 · Manus AI · [原 GitHub Pages](https://cw91020251212.github.io/japan-train-reminder-rewrite/)。日本選單新增 Gemini 網頁讀票備援。入口誤觸的歷史發布紀錄為 [`48276356976`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48276356976)，對應 [`850ee38`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/850ee38c810301f0c6e775de9e684c817dae0d74)。
 
+現行讀票：請從[車票直接用嚟設定行程](ticket-action-handoff.md)接手。只把可用證據交給規劃器，取消純抄錄畫面；重建主 bundle 時，`patch_ticket_action.py` 接在 `patch_ticket_fare.py` 後。
+
 Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/c03558142657d05fcb065cf27f7af1d418b7fe23) 的 [Pages 發布 `48359291210`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48359291210) 已成功。[正式站讀票驗收](ticket-ocr-handoff.md#gemini-備援點樣驗)分開記錄了貼回合成文字與本機實際讀圖；兩者都沒有使用乘客實票或登入 Gemini。
 
 ## 從原站接手
@@ -34,7 +36,7 @@ Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-rem
 
 ## 靜態程式修改及驗收
 
-這個 checkout 只有已編譯的日本首頁，沒有受 Git 追蹤的完整 Next.js 原始工程可供 `npm run build`。實際入口由 [`index.html`](../index.html) 載入。若修改主 bundle，先找到對應的 Python 補丁；[`tools/journey-live-feed.test.mjs`](../tools/journey-live-feed.test.mjs) 從固定提交 `68bd99b` 取原 bundle，依次重跑 `patch_live_location.py`、`patch_map_quick_access.py`、`patch_jp_map_bookmark.py`、`patch_simple_journey.py`、`patch_ticket_review.py`、`patch_ticket_fare.py`。每個補丁跑兩次，輸出須與倉庫內正式 bundle 完全相同。不要使用淺層 clone 做此測試，除非已取回所需的歷史。改工件時要同步核對 `index.html` 或 iframe 中引用的 `?v=`；改已預先渲染的文案時要核對 React 接管後是否一致。
+這個 checkout 只有已編譯的日本首頁，沒有受 Git 追蹤的完整 Next.js 原始工程可供 `npm run build`。實際入口由 [`index.html`](../index.html) 載入。若修改主 bundle，先找到對應的 Python 補丁；[`tools/journey-live-feed.test.mjs`](../tools/journey-live-feed.test.mjs) 從固定提交 `68bd99b` 取原 bundle，依次重跑 `patch_live_location.py`、`patch_map_quick_access.py`、`patch_jp_map_bookmark.py`、`patch_simple_journey.py`、`patch_ticket_review.py`、`patch_ticket_fare.py`、`patch_ticket_action.py`。每個補丁跑兩次，輸出須與倉庫內正式 bundle 完全相同。不要使用淺層 clone 做此測試，除非已取回所需的歷史。改工件時要同步核對 `index.html` 或 iframe 中引用的 `?v=`；改已預先渲染的文案時要核對 React 接管後是否一致。
 
 先在倉庫根目錄開本機預覽，保留 GitHub Pages 子路徑，不然 Next 資源可能回 404：
 
@@ -53,6 +55,8 @@ node --test tools/*.test.mjs route-map/*.test.mjs route-map/ticket-parser.test.c
 python3 tools/jp-menu-touch.browser.py
 python3 tools/jp-map-bookmark.browser.py
 python3 tools/original-history.browser.py
+python3 tools/ticket-action.browser.py
+python3 tools/ticket-gemini.browser.py
 ```
 
 基線的 150 項 Node 測試在本地通過；行程返回在兩種手機寬度及模擬 GPS 下通過。正式站已重跑入口防誤觸的八組尺寸／字體設定，以及普通入口、地圖書籤和返回。改 OCR、定位或地圖資料時，另按專項文件重跑對應測試。不要把舊版本的瀏覽器驗收或實機經驗標成新版本結果。
