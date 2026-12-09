@@ -2,7 +2,7 @@
 
 2026-12-10 · Manus AI · [原 GitHub Pages](https://cw91020251212.github.io/japan-train-reminder-rewrite/)。日本選單新增 Gemini 網頁讀票備援。入口誤觸的歷史發布紀錄為 [`48276356976`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48276356976)，對應 [`850ee38`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/850ee38c810301f0c6e775de9e684c817dae0d74)。
 
-現行讀票：請從[車票直接用嚟設定行程](ticket-action-handoff.md)接手。只把可用證據交給規劃器，取消純抄錄畫面；重建主 bundle 時，`patch_ticket_action.py` 接在 `patch_ticket_fare.py` 後。
+現行讀票：請從[車票直接用嚟設定行程](ticket-action-handoff.md)接手。只把可用證據交給規劃器，取消純抄錄畫面。功能已由 [GitHub Pages `48374958072`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48374958072) 發布。
 
 Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/c03558142657d05fcb065cf27f7af1d418b7fe23) 的 [Pages 發布 `48359291210`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48359291210) 已成功。[正式站讀票驗收](ticket-ocr-handoff.md#gemini-備援點樣驗)分開記錄了貼回合成文字與本機實際讀圖；兩者都沒有使用乘客實票或登入 Gemini。
 
@@ -22,7 +22,7 @@ Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-rem
 
 **日文車票辨認（[`e179817`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/e179817)）。** 首頁用 PP-OCRv5，圖片在本機瀏覽器處理，模型由網站下載。首頁入口是主 bundle、`route-map/ticket-parser.js` 和 `ticket-review.js`；`route-map/photo-recognizer.js` 的 Tesseract 是另一個入口。只讀到兩個可信站名時，讓乘客揀正反方向；只印票價或讀不到落車站，可用地圖補站。核對前不交行程給規劃器，也不開定位。區域名不是單一車站，座席憑條或收據也不應當作乘車路線或驗票結果。[OCR 專項交接](ticket-ocr-handoff.md)保留逐圖結果、修補位置和樣票限制；該批瀏覽器結果屬 OCR 版本，不是本次入口修正重跑全部票樣的紀錄。
 
-**Gemini 網頁備援（2026-12-10）。** 日本首頁的「車票讀唔到？用 Gemini」開 Google 官方網頁。乘客自行附加已遮資料的圖片，把文字回覆貼回本站。本站不代傳相片、不使用 API 金鑰、不把貼回內容寫入持久儲存。文字由原有 parser 核對，乘客確認方向及站名後仍要選定實際路線。保留本機 OCR、地圖及香港版。兩個 Google 服務的地區、免費限制與私隱條款不同；來源、修補位置和測試方法見 [Gemini 備援交接](ticket-ocr-handoff.md#本機讀唔到用免費-gemini-網頁版)。
+**Gemini 網頁備援（2026-12-10）。** 日本首頁的「用 Gemini 設定行程」開備援面板，再開 Google 官方網頁。乘客自行附加已遮資料的圖片，把文字回覆貼回本站。本站不代傳相片、不使用 API 金鑰、不把貼回內容寫入持久儲存。現行流程把相符的公司、路線與站點直接交原規劃器，不再引導乘客另作一次「核對路線及停站」。保留本機 OCR、地圖及香港版。兩個 Google 服務的地區、免費限制與私隱條款不同，來源見 [Gemini 備援交接](ticket-ocr-handoff.md#本機讀唔到用免費-gemini-網頁版)。
 
 **金額式車票及 Gemini 車資建議（[`342894b`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/342894bac864526c992d7d8e71462fd995a03863)）。** 票面金額在使用地圖後仍會保留，按選定上落車站和公司比較普通紙票價。票價不足顯示差額，站點仍可選。Gemini 指示將票面原文及有來源嘅站點查價分兩段；有本地官價時用本地車資。海鷗線全線以及大阪地鐵、東京 Metro 和 JR 東日本部分站對已入資料庫。主功能已由 [Pages `48368337960`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48368337960) 發布。請按[車資專項交接](ticket-fare-handoff.md)維護來源、日期及驗收。
 
