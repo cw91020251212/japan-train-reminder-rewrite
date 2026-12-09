@@ -27,6 +27,8 @@
   function mount(map, view, j, select, loadJSON) {
     const L = window.L, stops=j.stops, legs=j.legs, inks=legColors(legs);
     let live=null,active=j.index, disposed=false, mode='overview', baseError=false, loaded=false, revision=0, guideCount=0, overallCoords=[];
+    let viewportBounded = view.dataset.journeyFullscreen === 'on';
+    let savedLayout = null;
     const stopMarkers=[], boundsPoints=stops.filter(coord).map(ll), status=view.querySelector('.station-preview-status');
     const boundsStopCount=boundsPoints.length;
     legs.forEach(l=>l.stops.filter(coord).forEach(s=>boundsPoints.push(ll(s))));
@@ -43,7 +45,7 @@
       status.textContent=[!loaded?'正在讀取本程路段…':guideCount?'彩色實線係已核對鐵路線形；未有線形嘅站距用點線示意，唔代表實際路軌。':'彩色實線只畫呢程實際乘搭嘅路段。',missing?`有 ${missing} 個站未有座標，保留喺站序內。`:'',baseError?'底圖暫時未能載入；本程車站仍按座標顯示。':'','紅圈係你揀嚟睇嘅站，唔係定位標記。'].filter(Boolean).join(' ');
     }
     function markMode(next){mode=next;view.dataset.journeyMap=next;view.querySelector('[data-journey-map-fit]').setAttribute('aria-pressed',String(next==='overview'));view.querySelector('[data-station-preview-center]').setAttribute('aria-pressed',String(next==='station'));}
-    function fit(){if(disposed||!boundsPoints.length)return;live?.stopFollowing();markMode('overview');map.invalidateSize({pan:false}); const points=boundsPoints.concat(overallCoords);map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[27,37],paddingBottomRight:[29,57+(nameShelf||0)],maxZoom:15,animate:false});}
+    function fit(){if(disposed||!boundsPoints.length)return;live?.stopFollowing();markMode('overview');map.invalidateSize({pan:false}); const points=boundsPoints.concat(overallCoords);map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[27,37],paddingBottomRight:[29,57+(viewportBounded?0:nameShelf||0)],maxZoom:15,animate:false});}
     function detail(){const p=stops[active];if(!coord(p)||disposed)return;live?.stopFollowing();markMode('station');map.setView(ll(p),Math.max(15,map.getZoom()||0),{animate:false});}
     const legend=view.querySelector('.journey-map-legend'), list=view.querySelector('.journey-map-stop-list'); legend.replaceChildren();list.replaceChildren();
     const custom=legs.length===1 && legs[0].stops.length>stops.length;
@@ -66,8 +68,27 @@
     let frame=0,lastLayout='',resizeLevel=0,positionAtDraw=null,nameShelf=0;
     // Normal journeys stay in one mobile viewport. For an unusually long trip
     // give labels more map surface before reducing the regular-stop type size.
-    function grow(height){boxRoot.style.setProperty('--journey-label-height',Math.ceil(height)+'px');view.toggleAttribute('data-long-journey-map',height>window.innerHeight*.74);}
+    function grow(height){if(viewportBounded)return;boxRoot.style.setProperty('--journey-label-height',Math.ceil(height)+'px');view.toggleAttribute('data-long-journey-map',height>window.innerHeight*.74);}
     if(stops.length>28)grow(Math.min(6800,Math.ceil(stops.length/Math.max(2,Math.floor(boxRoot.clientWidth/100)))*30+130));
+    function viewport(active) {
+      if (disposed || active === viewportBounded) return;
+      viewportBounded = active;
+      if (active) {
+        savedLayout = {height:boxRoot.style.getPropertyValue('--journey-label-height'),long:view.hasAttribute('data-long-journey-map'),resizeLevel,nameShelf,tight:overlay.classList.contains('journey-names-tight')};
+        boxRoot.style.removeProperty('--journey-label-height');
+        view.removeAttribute('data-long-journey-map');
+        resizeLevel=0;nameShelf=0;
+      } else if (savedLayout) {
+        if(savedLayout.height)boxRoot.style.setProperty('--journey-label-height',savedLayout.height);
+        else boxRoot.style.removeProperty('--journey-label-height');
+        view.toggleAttribute('data-long-journey-map',savedLayout.long);
+        resizeLevel=savedLayout.resizeLevel;nameShelf=savedLayout.nameShelf;
+        overlay.classList.toggle('journey-names-tight',savedLayout.tight);
+        savedLayout=null;
+      }
+      if(!active)delete view.dataset.journeyLabelsCondensed;
+      lastLayout='';schedule();
+    }
     function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(()=>{frame=0;updateLabels();});}
     function updateLabels(){
       if(disposed||!map._loaded||!window.JTRLabelLayout)return;
@@ -84,8 +105,8 @@
       }
       // Read sizes only after all text and role changes are committed to DOM.
       for(const {e,p} of refs){const r=e.node.getBoundingClientRect();items.push({i:e.i,x:p.x,y:p.y,w:Math.ceil(r.width),h:Math.ceil(r.height),r:e.i===active?11:e.role==='stop'?7:9,role:e.role,active:e.i===active});}
-      const overviewShelf=!!nameShelf&&mode==='overview'&&items.length===boundsStopCount;
-      const signature=JSON.stringify([width,height,controlRects,items,resizeLevel,overviewShelf]);
+      const overviewShelf=!viewportBounded&&!!nameShelf&&mode==='overview'&&items.length===boundsStopCount;
+      const signature=JSON.stringify([width,height,controlRects,items,resizeLevel,overviewShelf,viewportBounded]);
       if(signature===lastLayout){for(const {e} of refs)if(e.wire.hasAttribute('x1'))e.wire.style.display='';return;}
       lastLayout=signature;
       let result;
@@ -105,7 +126,23 @@
           boxes.push({i:it.i,x,y,ax:Math.min(x+it.w,Math.max(x,it.x)),ay:y});x+=it.w+4;rowH=Math.max(rowH,it.h);}
         result={boxes,unplaced:[]};
       }else result=window.JTRLabelLayout.place({width,height,items,obstacles:controlRects});
-      if(result.unplaced.length&&resizeLevel<4){
+      if(viewportBounded && result.unplaced.length && !overlay.classList.contains('journey-names-tight')) {
+        overlay.classList.add('journey-names-tight');lastLayout='';schedule();
+      }
+      // A fixed viewport cannot create a several-screen callout shelf. Preserve
+      // selected/end/transfer labels first; other names remain in the stop list
+      // and reappear as zooming frees space. Every real station ring remains.
+      if(viewportBounded) {
+        const priority=items.filter(it=>it.active||it.role!=='stop');
+        if(priority.some(it=>result.unplaced.includes(it.i))) {
+          const important=window.JTRLabelLayout.place({width,height,items:priority,obstacles:controlRects});
+          const other=items.filter(it=>!priority.includes(it));
+          const obstacles=controlRects.concat(important.boxes.map(b=>({...b,w:bySize(b.i).w,h:bySize(b.i).h})),priority.map(p=>({x:p.x-p.r-2,y:p.y-p.r-2,w:2*p.r+4,h:2*p.r+4})));
+          const rest=window.JTRLabelLayout.place({width,height,items:other,obstacles});
+          result={boxes:important.boxes.concat(rest.boxes),unplaced:important.unplaced.concat(rest.unplaced)};
+        }
+        view.dataset.journeyLabelsCondensed=String(result.unplaced.length);
+      } else if(result.unplaced.length&&resizeLevel<4){
         if(!resizeLevel)overlay.classList.add('journey-names-tight');
         else grow(height+Math.max(88,Math.ceil(result.unplaced.length/Math.max(1,Math.floor(width/95)))*34));
         resizeLevel++;lastLayout='';schedule();
@@ -115,6 +152,7 @@
         nameShelf=rows+tall+26;grow(Math.max(height,Math.min(width,600)+nameShelf+160));lastLayout='';
         requestAnimationFrame(()=>{if(!disposed){fit();schedule();}});
       }
+      function bySize(i){return items.find(it=>it.i===i);}
       const byIndex=new Map(items.map(it=>[it.i,it]));
       for(const b of result.boxes){const e=names[b.i],p=byIndex.get(b.i);e.node.hidden=false;e.node.style.transform=`translate(${Math.round(b.x)}px,${Math.round(b.y)}px)`;
         const dx=b.ax-p.x,dy=b.ay-p.y,d=Math.hypot(dx,dy),trim=Math.min(Math.max(0,p.r-1),d);
@@ -164,7 +202,7 @@
       }));live?.geometry(results);overallCoords=geography;loaded=true; keyEl.hidden=false;keyEl.textContent=(guideCount?'點線：站與站之間嘅示意連線；唔係實際路軌。 ':'')+(sources.size?'鐵路線形：'+[...sources].join('；'):'');if(!keyEl.textContent)keyEl.hidden=true;view.dataset.journeyDrawn='yes'; if(geography.length&&mode==='overview'&&revision===checkpoint)fit();updateLabels();info();
     }).catch(()=>{if(!disposed){loaded=true;view.dataset.journeyDrawn='partial';status.textContent='未能載入路段；圓圈仍按行程座標顯示。'}});
     const sizeObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(disposed)return;const old=map.getSize();map.invalidateSize({pan:false});if(mode==='overview'&&!old.equals(map.getSize()))fit();}):null;sizeObserver?.observe(map.getContainer());
-    return {key:key(j),select:update,fit,detail,destroy(){disposed=true;live?.destroy();sizeObserver?.disconnect();map.off('dragstart zoomstart',startMove);map.off('move',followPan);map.off('moveend resize',schedule);map.off('zoomstart',onZoomStart);map.off('zoomend',onZoomEnd);cancelAnimationFrame(frame);controlObserver?.disconnect();overlay.remove();boxRoot.style.removeProperty('--journey-label-height');delete view.dataset.journeyLabelCount;view.removeAttribute('data-long-journey-map');}};
+    return {key:key(j),select:update,fit,detail,viewport,destroy(){disposed=true;live?.destroy();sizeObserver?.disconnect();map.off('dragstart zoomstart',startMove);map.off('move',followPan);map.off('moveend resize',schedule);map.off('zoomstart',onZoomStart);map.off('zoomend',onZoomEnd);cancelAnimationFrame(frame);controlObserver?.disconnect();overlay.remove();boxRoot.style.removeProperty('--journey-label-height');delete view.dataset.journeyLabelCount;delete view.dataset.journeyLabelsCondensed;view.removeAttribute('data-long-journey-map');}};
   }
   window.JTRJourneyMap=Object.freeze({mount,acceptable,key});
 })();

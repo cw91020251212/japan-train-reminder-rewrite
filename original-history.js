@@ -128,6 +128,9 @@
     }
   });
   document.addEventListener('fullscreenchange', () => {
+    // Journey presentation owns one history layer, including its optional
+    // document-root native enhancement. Do not add a second Back sentinel.
+    if (document.documentElement.dataset.jtrNativeFullscreen === 'journey-fullscreen') return;
     if (document.fullscreenElement) { nativeElement = document.fullscreenElement; enter(nativeId, true); }
     else observe(nativeId, false);
   });

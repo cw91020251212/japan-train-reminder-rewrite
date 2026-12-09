@@ -4,6 +4,118 @@
   if (window.JTRStationPreview) return;
   let dialog, map, returnFocus, currentStation, itinerary, activeRow, journeyLayer, payload;
   const assetRoot = new URL('./', document.currentScript.src);
+  const fullscreenId = 'journey-fullscreen';
+  let fullscreenHistory = null, viewportFrame = 0;
+  let fullscreenContent = [];
+  let nativeRequested = false;
+  function requestNativeFullscreen() {
+    const root=document.documentElement;
+    if (!window.JTRHistory || !document.fullscreenEnabled || !root.requestFullscreen || document.fullscreenElement || nativeRequested) return;
+    nativeRequested=true;
+    root.dataset.jtrNativeFullscreen=fullscreenId;
+    // An open dialog cannot requestFullscreen; its document root can. A denied
+    // request leaves the history-owned viewport presentation fully functional.
+    try {
+      Promise.resolve(root.requestFullscreen({navigationUI:'hide'})).then(()=>{
+        if(!fullscreenActive() && document.fullscreenElement===root) document.exitFullscreen?.().catch(()=>{});
+      }).catch(()=>{
+        nativeRequested=false;
+        if(!document.fullscreenElement)delete root.dataset.jtrNativeFullscreen;
+        resizeFullscreen();
+      });
+    } catch (_) {
+      nativeRequested=false;
+      delete root.dataset.jtrNativeFullscreen;
+    }
+  }
+  document.addEventListener('fullscreenchange', () => {
+    const root=document.documentElement;
+    if(root.dataset.jtrNativeFullscreen!==fullscreenId)return;
+    if(document.fullscreenElement===root){resizeFullscreen();return;}
+    nativeRequested=false;
+    delete root.dataset.jtrNativeFullscreen;
+    // Exit requested by rendering Back has already cleared CSS mode. A direct
+    // browser/OS native exit instead returns exactly one journey layer.
+    if(fullscreenActive()) {
+      if(fullscreenHistory)fullscreenHistory.back(fullscreenId);
+      else applyFullscreen(false);
+    }
+  });
+  function fullscreenActive() { return dialog?.dataset.journeyFullscreen === 'on'; }
+  function resizeFullscreen() {
+    if (!fullscreenActive()) return;
+    const viewport = window.visualViewport;
+    dialog.style.setProperty('--journey-viewport-height', `${viewport?.height || window.innerHeight}px`);
+    dialog.style.setProperty('--journey-viewport-width', `${viewport?.width || window.innerWidth}px`);
+    dialog.style.setProperty('--journey-viewport-top', `${viewport?.offsetTop || 0}px`);
+    dialog.style.setProperty('--journey-viewport-left', `${viewport?.offsetLeft || 0}px`);
+    cancelAnimationFrame(viewportFrame);
+    viewportFrame = requestAnimationFrame(() => { if (fullscreenActive()) map?.invalidateSize({ pan: false }); });
+  }
+  function applyFullscreen(active) {
+    if (active && (!dialog?.open || !payload)) return;
+    const changed = fullscreenActive() !== active;
+    if (active) dialog.dataset.journeyFullscreen = 'on';
+    else if (dialog) {
+      delete dialog.dataset.journeyFullscreen;
+      delete dialog.dataset.journeyFullscreenDetails;
+      for (const prop of ['height', 'width', 'top', 'left']) dialog.style.removeProperty('--journey-viewport-' + prop);
+    }
+    if (changed && active) {
+      const extras=dialog.querySelector('.journey-map-extras');
+      fullscreenContent=['.station-preview-journey','.station-preview-footer','.station-preview-status'].map(selector=>{
+        const node=dialog.querySelector(selector), anchor=document.createComment('journey fullscreen return');
+        node.before(anchor);extras.append(node);return {node,anchor};
+      });
+    } else if (!active) {
+      fullscreenContent.forEach(({node,anchor})=>{if(anchor.parentNode)anchor.replaceWith(node);});
+      fullscreenContent=[];
+    }
+    document.documentElement.toggleAttribute('data-jtr-journey-fullscreen', active);
+    const button = dialog?.querySelector('button[data-journey-fullscreen]');
+    if (button) {
+      button.setAttribute('aria-pressed', String(active));
+      button.title = active ? '退出全螢幕' : '全螢幕';
+      button.setAttribute('aria-label', button.title);
+      button.textContent = active ? '← 退出全螢幕' : '全螢幕';
+    }
+    const fitButton=dialog?.querySelector('[data-journey-map-fit]');
+    if(fitButton)fitButton.textContent=active?'全程置中':'顯示全程';
+    dialog?.querySelector('[data-journey-fullscreen-details]')?.setAttribute('aria-expanded', 'false');
+    if(!active && document.documentElement.dataset.jtrNativeFullscreen===fullscreenId && document.fullscreenElement===document.documentElement) {
+      document.exitFullscreen?.().catch(()=>{});
+    }
+    resizeFullscreen();
+    if (changed) {
+      // The existing map/layers/feed survive. Only the viewport and camera change.
+      journeyLayer?.viewport?.(active);
+      requestAnimationFrame(() => {
+        if (!dialog?.open) return;
+        map?.invalidateSize({ pan: false });
+        if (active && fullscreenActive()) journeyLayer?.fit();
+        button?.focus({ preventScroll: true });
+      });
+    }
+  }
+  function bindFullscreenHistory() {
+    if (!window.JTRHistory || fullscreenHistory === window.JTRHistory) return;
+    fullscreenHistory = window.JTRHistory;
+    fullscreenHistory.bind(fullscreenId, applyFullscreen);
+  }
+  function toggleFullscreen() {
+    if (!payload || !dialog?.open) return;
+    bindFullscreenHistory();
+    if (fullscreenHistory) {
+      if (fullscreenActive()) fullscreenHistory.back(fullscreenId);
+      else {
+        fullscreenHistory.enter(fullscreenId);
+        if(fullscreenActive())requestNativeFullscreen();
+      }
+    } else applyFullscreen(!fullscreenActive());
+  }
+  window.addEventListener('resize', resizeFullscreen);
+  window.visualViewport?.addEventListener('resize', resizeFullscreen);
+  window.visualViewport?.addEventListener('scroll', resizeFullscreen);
   const cache = new Map();
   const loadJSON = relative => {
     const url = new URL(relative, assetRoot).href;
@@ -131,6 +243,30 @@
     dialog.setAttribute('aria-describedby', 'station-preview-note');
     dialog.innerHTML = `<header class="station-preview-heading"><button type="button" data-station-preview-back aria-label="返回路線圖">← 返回路線圖</button><h2 id="station-preview-title"></h2></header><div class="station-preview-content"><div class="journey-map-summary" hidden><strong class="journey-map-route"></strong><span class="journey-map-count"></span></div><p class="station-preview-identity"></p><section class="station-preview-journey" aria-label="已選行程的車站位置" hidden><div class="station-preview-position-row"><p class="station-preview-position" aria-live="polite" aria-atomic="true"></p><span class="station-preview-role"></span></div><p class="station-preview-trip"></p><p class="station-preview-line-change" hidden></p><nav class="station-preview-adjacent" aria-label="查看相鄰行程車站"><button type="button" data-station-preview-previous><span>← 行程上一站</span><strong></strong></button><button type="button" data-station-preview-next><span>行程下一站 →</span><strong></strong></button></nav></section><p id="station-preview-note">車站位置預覽 · 不代表你目前的位置，不會更改行程或到站提醒。</p><div class="station-preview-map" role="region" aria-label="車站位置地圖"></div><div class="journey-map-controls" hidden><button type="button" data-journey-map-fit>顯示全程</button></div><section class="journey-map-extras" hidden><div class="journey-map-legend" aria-label="本程乘搭路段"></div><p class="journey-map-symbols">白圈：沿途站　綠圈：上落車　金圈：轉車　紅圈：所選站</p><p class="journey-track-key" hidden></p><details class="journey-map-stops"><summary>查看全部車站</summary><ol class="journey-map-stop-list"></ol></details></section><div class="station-preview-footer"><button type="button" data-station-preview-center>返回車站位置</button><details class="station-preview-coordinate-details"><summary>精確座標</summary><span class="station-preview-coordinates"></span></details></div><p class="station-preview-status" role="status"></p></div>`;
     root.appendChild(dialog);
+    const fullscreenButton = document.createElement('button');
+    fullscreenButton.type = 'button';
+    fullscreenButton.dataset.journeyFullscreen = '';
+    fullscreenButton.setAttribute('aria-pressed', 'false');
+    fullscreenButton.title = '全螢幕';
+    fullscreenButton.textContent = '全螢幕';
+    fullscreenButton.hidden = true;
+    dialog.querySelector('.station-preview-heading').insertBefore(fullscreenButton, dialog.querySelector('h2'));
+    fullscreenButton.addEventListener('click', toggleFullscreen);
+    const detailsButton = document.createElement('button');
+    detailsButton.type = 'button';
+    detailsButton.dataset.journeyFullscreenDetails = '';
+    detailsButton.textContent = '車站／路段';
+    detailsButton.setAttribute('aria-expanded', 'false');
+    detailsButton.setAttribute('aria-controls', 'journey-fullscreen-extras');
+    dialog.querySelector('.journey-map-extras').id = 'journey-fullscreen-extras';
+    dialog.querySelector('.journey-map-controls').append(detailsButton);
+    detailsButton.addEventListener('click', () => {
+      const expanded = dialog.dataset.journeyFullscreenDetails !== 'on';
+      if (expanded) dialog.dataset.journeyFullscreenDetails = 'on';
+      else delete dialog.dataset.journeyFullscreenDetails;
+      detailsButton.setAttribute('aria-expanded', String(expanded));
+    });
+    bindFullscreenHistory();
     dialog.querySelector('[data-station-preview-back]').addEventListener('click', requestClose);
     dialog.querySelector('[data-station-preview-previous]').addEventListener('click', () => navigate(-1));
     dialog.querySelector('[data-station-preview-next]').addEventListener('click', () => navigate(1));
@@ -144,6 +280,7 @@
     });
     dialog.addEventListener('cancel', event => { event.preventDefault(); requestClose(); });
     dialog.addEventListener('close', () => {
+      applyFullscreen(false);
       journeyLayer?.destroy(); journeyLayer=null;
       if (map) { map.remove(); map = null; }
       const closedDialog = dialog;
@@ -155,6 +292,10 @@
     return dialog;
   }
   function requestClose() {
+    if (fullscreenActive()) {
+      if (!fullscreenHistory?.back(fullscreenId)) applyFullscreen(false);
+      return;
+    }
     window.dispatchEvent(new CustomEvent('jtr:preview-close', { cancelable: true, detail: { reason: 'back' } }));
   }
   window.addEventListener('jtr:preview-close', event => {
@@ -180,6 +321,8 @@
     view.querySelector('.station-preview-identity').textContent = [station.company, station.line].filter(Boolean).join(' · ');
     view.querySelector('.station-preview-identity').style.borderColor = station.color || '#12645d';
     const j=payload;
+    view.querySelector('button[data-journey-fullscreen]').hidden = !j;
+    if (!j && fullscreenActive()) applyFullscreen(false);
     const center=view.querySelector('[data-station-preview-center]');
     const centerGroup=view.querySelector(j?'.journey-map-controls':'.station-preview-footer');
     if(center.parentElement!==centerGroup){if(j)centerGroup.append(center);else centerGroup.prepend(center);}
@@ -214,6 +357,7 @@
     if(j){
       const first=j.stops.find(coordinates);if(!first){status.textContent='未有可核實嘅車站座標。';return;}
       map=L.map(canvas,{zoomControl:true,attributionControl:true,keyboard:true,doubleClickZoom:false,fadeAnimation:false,zoomSnap:.25,zoomDelta:.75,minZoom:3,maxZoom:19,scrollWheelZoom:false}).setView([first.lat,first.lng],12);
+      window.JTRJourneyMapChrome?.attach(map, view);
       journeyLayer=window.JTRJourneyMap.mount(map,view,j,selectJourneyStop,loadJSON);return;
     }
     map = L.map(canvas, { zoomControl: true, attributionControl: true, keyboard: true }).setView([station.lat, station.lng], 14);

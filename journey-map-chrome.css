@@ -1,0 +1,27 @@
+/* The + and − tiles are smaller, without making older passengers tap a 28px target. */
+.station-preview-dialog[data-has-journey] .station-preview-map .leaflet-control-zoom {
+  margin: 2px 0 0 2px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+.station-preview-dialog[data-has-journey] .station-preview-map .leaflet-control-zoom a {
+  display: grid; place-items: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  font: 700 20px/1 system-ui,sans-serif; text-decoration: none; color: #173a41; touch-action: manipulation;
+}
+.station-preview-dialog[data-has-journey] .station-preview-map .leaflet-control-zoom a > span {
+  display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px;
+  background: #fffffff5; border: 1px solid #8caaa4; border-radius: 6px; box-shadow: 0 1px 2px #18352a26;
+  font: inherit; pointer-events: none;
+}
+.station-preview-dialog[data-has-journey] .station-preview-map .leaflet-control-zoom a:is(:hover,:active) > span { background: #e5f4ed; }
+.station-preview-dialog[data-has-journey] .station-preview-map .leaflet-control-zoom a:focus-visible { outline: 0; }
+.station-preview-dialog[data-has-journey] .station-preview-map .leaflet-control-zoom a:focus-visible > span { outline: 3px solid #175c6a; outline-offset: 2px; }
+.station-preview-dialog[data-has-journey] .station-preview-map .leaflet-control-zoom a[aria-disabled=true] > span { color: #657571; background: #f2f4f3; }
+/* Attribution remains visible directly next to the map, not covering its tiles. */
+.station-preview-dialog[data-has-journey] .journey-credit-strip {
+  position: static; z-index: auto; float: none; clear: both; order: 1; flex: 0 0 auto;
+  display: block; box-sizing: border-box; margin: 0; padding: 0 4px; text-align: end;
+  color: #405866; background: #fff; font: 500 max(12px,.65rem)/1.35 system-ui,sans-serif;
+  overflow-wrap: anywhere; pointer-events: auto;
+}
+.station-preview-dialog[data-has-journey] .journey-credit-strip a { color: #245764; font: inherit; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.station-preview-dialog[data-has-journey] .journey-credit-strip:empty { display: none; }

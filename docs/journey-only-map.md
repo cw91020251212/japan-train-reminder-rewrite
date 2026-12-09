@@ -8,6 +8,12 @@
 
 揀好路線、準備上車，撳大掣「開始提醒並開地圖」。同一個掣會開始原有到站提醒，同時打開呢程嘅地圖。遇到多條路線要先揀一條；需要確認定位限制或者手機首次問定位權限時，照畫面提示處理。只想預先睇路線就撳「全程地圖」，唔會啟動提醒。行車期間，由地圖撳手機「返回」唔會停止提醒；要睇返張圖就撳「即時行程地圖」。
 
+## 全螢幕睇今程路線
+
+喺行程地圖上方撳「全螢幕」，程式會放大同一張圖，自動將起點、轉車站同終點放返入畫面。支援原生全螢幕嘅瀏覽器會嘗試收起網址列；唔支援或拒絕時，地圖會用盡網頁可見空間。唔使先開提醒；已經開始提醒亦唔會重新啟動定位。要睇某段就用兩指放大，撳「全程置中」可以重新睇晒整條路線。撳「退出全螢幕」或手機返回一次，就返到原本嗰張地圖。
+
+「＋／−」白色方塊由 44 × 44 縮到 28 × 28 CSS 像素，外圍仍有 44 × 44 可撳範圍。縮細嘅係遮住底圖嗰塊白色，唔係站名字體。地圖供應商署名列移到地圖下方，保留連結，唔再疊住車站。全螢幕會收起長篇行程說明；沿線站名同轉車標記仍留喺地圖。特別長嘅行程若一屏擺唔晒所有字牌，會優先擺起點、終點同轉車站，放大或撳「車站／路段」查看站序，可讀其他站名。
+
 ## 地圖上直接讀站名
 
 開「全程地圖」就見到本程有座標嘅每個站名，唔使逐個撳。普通中途站用淺底深字標示。上車站有「起點」字牌，落車站有「目的地」字牌；轉車站會寫明「轉車」。撳另一個站，只會改變目前選取嘅標記，唔會將嗰個站變成目的地。
@@ -51,6 +57,8 @@
 
 入口改動有兩個可重跑嘅補丁：`tools/patch_map_quick_access.py` 接返原提醒按鈕及全程地圖，`tools/patch_jp_map_bookmark.py` 只處理 `?open=jp-map`。改動靜態匯出後，要更新首頁主程式同 `jp-passenger.css` 嘅 `?v=`，否則曾經開過網站嘅手機可能暫時載入舊檔。測試每次由空白手機瀏覽器開始，喺揀站／確認路線後用畫面座標撳捷徑，唔靠測試程式自動捲到個掣。
 
+全螢幕沿用同一個 Leaflet 地圖實例，同一套定位監聽。`station-preview.js` 同 `original-history.js` 共同管理「全螢幕」嗰一層返回記錄；唔好另外新增一層瀏覽器歷史。`journey-fullscreen.css` 負責手機可見範圍及安全邊界，`journey-map-chrome.css` 只改今程路線地圖嘅縮放鍵。`journey-map-chrome.js` 將 Leaflet 原生署名欄放到地圖外面，供應商連結仍由圖層更新。呢幾個檔案改動後，記得更新 `index.html` 載入網址嘅 `?v=`。
+
 `journey-label-layout.js` 根據實際文字尺寸同站點像素安排字牌；`journey-map.js` 繪畫引線，站圈仍然接收點擊同鍵盤操作。`journey-track.js` 按站序裁剪每段線形。`journey-map.js` 將返傳嘅每一段獨立繪畫；切勿將幾段座標接成一條折線，否則會掩蓋中間缺口。`station-preview.js` 負責彈窗同重用地圖，沿用 `original-history.js` 嘅返回處理。呢幾個顯示模組唔應該開新嘅 GPS 監聽，亦唔應該改動提醒設定。
 
 喺 repository 根目錄執行以下命令。瀏覽器測試使用 Python Playwright 同 Chromium；`BASE` 可以指向本地服務，亦可以指向正式 GitHub Pages。`SHOTS` 可指定截圖目錄。
@@ -64,6 +72,7 @@ export BASE='https://cw91020251212.github.io/japan-train-reminder-rewrite/'
 export CHROMIUM_PATH=/usr/bin/chromium
 python3 tools/jp-map-bookmark.browser.py
 WIDTHS=390,320 python3 tools/journey-map-shortcut.browser.py
+WIDTHS=390,320 python3 tools/journey-fullscreen.browser.py
 WIDTHS=390,320 python3 tools/journey-live-location.browser.py
 WIDTHS=390,320 python3 tools/all-station-labels.browser.py
 WIDTHS=390,320 python3 tools/journey-map.browser.py
@@ -77,6 +86,10 @@ WIDTHS=320,390,1280 python3 tools/passenger-view.browser.py
 ```
 
 轉車驗收由真實揀站介面開始，核對所有圈有冇留喺可見地圖範圍、點站、鍵盤、離線示意、返回同進行中嘅提醒。兩種中央線快速亦驗過原有嘅定位風險提示：乘客確認後開始提醒。測試見到只建立一個定位監聽，睇完地圖再返回仍然保留。東京站嘅座標代表總站，唔係快速列車月台嘅實測點。定位進度用瀏覽器模擬座標，唔係車廂或隧道內 GPS 實測。
+
+### 2026-12-09 人形町 → 新橋轉車 → 汐留：全螢幕驗收
+
+390 × 844 像素嘅手機模擬畫面，普通模式地圖佔可見面積 48%，全螢幕時佔 83%。呢程六個站名都保留，縮放後可以再將全程置中。另試過 320 像素窄屏、橫屏同特大字，以及瀏覽器拒絕原生全螢幕時嘅網頁後備模式。行車情境用模擬 GPS：先撳寶町（宝町）查看，再入全螢幕同返回，仍保留原本一個定位監聽。呢啲係 Chromium 模擬手機驗收，唔係實體手機乘車測試。
 
 ### 2026-12-09 開圖捷徑驗收
 

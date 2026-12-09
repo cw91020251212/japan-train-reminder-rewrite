@@ -1,0 +1,168 @@
+/* Journey-only presentation; native enhancement shares this one map/history layer. */
+.station-preview-dialog[data-has-journey] .station-preview-heading h2 {
+  order: 1;
+  flex: 1 1 0;
+  min-width: 64px;
+}
+.station-preview-dialog .station-preview-heading button[data-journey-fullscreen] {
+  order: 2;
+  flex: none;
+  min-width: 92px;
+  min-height: 48px;
+  margin-left: auto;
+  border: 2px solid #185d62;
+  background: #e2f4ef;
+}
+.station-preview-dialog [data-journey-fullscreen-details] { display: none; }
+html[data-jtr-journey-fullscreen],
+html[data-jtr-journey-fullscreen] body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+.station-preview-dialog[data-journey-fullscreen="on"][open] {
+  position: fixed;
+  inset: auto;
+  top: var(--journey-viewport-top, 0px);
+  left: var(--journey-viewport-left, 0px);
+  width: 100vw;
+  width: var(--journey-viewport-width, 100vw);
+  height: 100vh;
+  height: 100dvh;
+  height: var(--journey-viewport-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(4px, env(safe-area-inset-top, 0px)) max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+  border: 0;
+  border-radius: 0;
+  gap: 3px;
+  overflow: hidden;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .station-preview-heading {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  min-height: 48px;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] [data-station-preview-back] { display: none; }
+.station-preview-dialog[data-journey-fullscreen="on"] .station-preview-heading button[data-journey-fullscreen] {
+  margin: 0;
+  padding: 5px 9px;
+  min-width: 132px;
+  order: 0;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .station-preview-heading h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .station-preview-content {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 3px;
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-map-summary,
+.station-preview-dialog[data-journey-fullscreen="on"] .station-preview-identity,
+.station-preview-dialog[data-journey-fullscreen="on"] #station-preview-note { display: none; }
+.station-preview-dialog[data-journey-fullscreen="on"] .station-preview-map {
+  order: 1;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: 0;
+  width: 100% !important;
+  border-radius: 6px;
+  overflow: hidden;
+}
+/* Attribution stays below, never on top of station labels or rings. */
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-credit-strip {
+  order: 2;
+  position: static;
+  flex: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0 3px;
+  font-size: max(12px, .72rem);
+  line-height: 1.25;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-live-summary {
+  order: 0;
+  flex: none;
+  margin: 0;
+  padding: 3px 7px;
+  gap: 0;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-live-summary [data-live-title] {
+  font-size: max(18px, 1rem);
+  line-height: 1.25;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-live-kicker,
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-live-summary [data-live-note] {
+  font-size: max(14px, .83rem);
+  line-height: 1.25;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-live-summary[data-state="idle"] { display: none; }
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-map-controls {
+  order: 3;
+  flex: none;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-map-controls button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 3px;
+  font-size: max(14px, .83rem);
+  line-height: 1.2;
+}
+.station-preview-dialog[data-journey-fullscreen="on"] [data-journey-fullscreen-details] { display: block; }
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-map-extras {
+  display: none;
+  position: absolute;
+  z-index: 1100;
+  top: 0;
+  right: 0;
+  bottom: 50px;
+  left: 0;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fffffff9;
+  border: 2px solid #185d62;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px #18354c30;
+}
+.station-preview-dialog[data-journey-fullscreen="on"][data-journey-fullscreen-details="on"] .journey-map-extras { display: block; }
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-map-extras > * + * { margin-top: 8px; }
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-map-extras .station-preview-footer { display: flex; }
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-map-extras .station-preview-status { font-size: 13px; }
+.station-preview-dialog[data-journey-fullscreen="on"] .journey-map-stops > summary::after {
+  content: '（密集站名可放大地圖查看）';
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: 4px;
+}
+@media (max-width: 360px) {
+  .station-preview-dialog[data-has-journey]:not([data-journey-fullscreen="on"]) .station-preview-heading h2 {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .station-preview-dialog[data-journey-fullscreen="on"] .journey-live-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 7px;
+  }
+}
