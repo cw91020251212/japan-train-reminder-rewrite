@@ -156,3 +156,49 @@
   min-width: 3ch;
   padding-inline: .1rem;
 }
+
+/* The inline schematic is part of the journey page, not a second vertical
+   scroller. Its canvas has a measured height (including CSS zoom), so let it
+   size the frame in normal flow. Keep horizontal access at large diagram zoom.
+   The fixed fullscreen view and its independent station list keep their own
+   height and scroll ownership. Never forward touchmove to window.scrollBy. */
+.auto-route-diagram:not(.is-expanded) > .auto-route-viewport {
+  height: auto !important; /* override the old component's inline 520px cap */
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-y: auto;
+  touch-action: manipulation;
+}
+.auto-route-diagram:not(.is-expanded) > .auto-route-viewport > .auto-route-canvas {
+  min-height: 0;
+}
+/* Long-pressing a station hit target should not select its label while the
+   rider is about to swipe. Actual taps remain native button activations. */
+.auto-route-viewport > .auto-route-canvas {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Fullscreen still has a bounded, independently scrollable pane. Let the
+   browser pan natively on both axes; its two-finger scale belongs to the
+   diagram there only. The rest of the page retains browser pinch zoom. */
+.auto-route-diagram.is-expanded > .auto-route-viewport {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+}
+/* At 320px and 200% type, wrapped optional help used to leave just 11px
+   for the actual drawing. Keep labels/buttons at their chosen size. Only
+   omit duplicate help while the fullscreen drawing (not the list) is open. */
+@media (max-width: 420px), (max-height: 520px) {
+  .auto-route-diagram.is-expanded:not(.has-jp-reader) {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .auto-route-diagram.is-expanded:not(.has-jp-reader) > .auto-route-viewport {
+    min-height: min(38dvh, 240px);
+  }
+  .auto-route-diagram.is-expanded:not(.has-jp-reader) > .auto-route-hint,
+  .auto-route-diagram.is-expanded:not(.has-jp-reader) .jp-reader-summary-note {
+    display: none;
+  }
+}

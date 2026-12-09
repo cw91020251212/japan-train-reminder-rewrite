@@ -39,4 +39,10 @@ assert.match(js, /accept:"image\/\*"/);
 assert.match(css, /\.place-switch\{width:44px;height:44px;min-height:44px/);
 assert.match(css, /\.station-map-close\{width:44px;height:44px;min-height:44px/);
 assert.match(override, /\.app \.map-free \{\s*width: 100%; min-height: 52px/);
-console.log('PASS japan-entry.test.mjs: referenced assets, entry controls, and map invariants');
+
+// Only fullscreen receives app-level pinch; inline swipes scroll the journey.
+const diagramStyle = versionedAsset(/\bhref="([^"]*jp-diagram-reader\.css(?:\?[^"<>]*)?)"/g);
+assert.match(diagramStyle, /\.auto-route-diagram:not\(\.is-expanded\)\s*>\s*\.auto-route-viewport\s*\{[^}]*height:\s*auto[^}]*overflow-y:\s*hidden/);
+assert.match(js, /onTouchStart:f\?b:void 0,onTouchMove:f\?N:void 0/);
+assert.match(js, /單指上下掃可捲動行程/);
+console.log('PASS japan-entry.test.mjs: referenced assets, entry controls, inline/fullscreen gestures, and map invariants');
