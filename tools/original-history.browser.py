@@ -35,7 +35,7 @@ with sync_playwright() as p:
         apply=page.locator('[data-auto-route="0"]').first;expect(apply).to_be_visible();apply.tap()
         active=page.locator('.auto-route-active');expect(active).to_be_visible();assert page.evaluate('JTRHistory.layers')==['jp','itinerary']
         diagram=active.locator('[data-auto-route="diagram"]');diagram.locator('[data-auto-route-fullscreen=on]').tap();expect(diagram).to_have_class('auto-route-diagram is-expanded')
-        trigger=diagram.locator('[data-station-preview-trigger]').first;trigger.tap();preview=page.locator('[data-station-preview][open]');expect(preview).to_be_visible();station=preview.locator('h2').inner_text()
+        trigger=diagram.locator('[data-station-preview-trigger]:visible').first;trigger.tap();preview=page.locator('[data-station-preview][open]');expect(preview).to_be_visible();station=preview.locator('h2').inner_text()
         page.go_back();expect(preview).to_have_count(0);expect(diagram).to_have_class('auto-route-diagram is-expanded')
         page.go_forward();expect(preview).to_be_visible();expect(preview.locator('h2')).to_have_text(station)
         page.locator('[data-station-preview-back]').tap();expect(preview).to_have_count(0);expect(diagram).to_have_class('auto-route-diagram is-expanded')
@@ -50,7 +50,7 @@ with sync_playwright() as p:
         page.go_back();expect(ride).to_be_hidden();expect(page.locator('[data-jtr-itinerary-back=show]')).to_contain_text('提醒仍進行中')
         assert page.evaluate('__clears')==baseline
         page.go_forward();expect(ride).to_be_visible();assert page.evaluate('__clears')==baseline
-        diagram=page.locator('.auto-route-active [data-auto-route=diagram]');diagram.locator('[data-station-preview-trigger]').first.tap();expect(preview).to_be_visible();page.go_back();expect(preview).to_have_count(0);assert page.evaluate('__clears')==baseline
+        diagram=page.locator('.auto-route-active [data-auto-route=diagram]');diagram.locator('[data-station-preview-trigger]:visible').first.tap();expect(preview).to_be_visible();page.go_back();expect(preview).to_have_count(0);assert page.evaluate('__clears')==baseline
         page.go_back();expect(ride).to_be_hidden();page.go_back();expect(page.locator('[data-place=jp]')).to_be_visible();expect(page.locator('[data-jtr-resume-ride]')).to_be_visible();assert page.evaluate('__clears')==baseline
         page.locator('[data-jtr-resume-ride]').tap();expect(ride).to_be_visible();assert page.evaluate('__clears')==baseline
         # A genuine native full-screen transition adds/removes only its own layer.

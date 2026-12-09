@@ -21,7 +21,7 @@ assert.match(html, /data-place="jp"><strong>日本<\/strong>/);
 assert.match(html, /data-place="hk"><strong>香港<\/strong>/);
 assert.match(js, /className:"place-switch",onClick:\(\)=>\{window\.JTRHistory\?window\.JTRHistory\.back\(\)/);
 assert.match(js, /"data-jtr-japan":"mounted"/);
-assert.match(js, /"返回上一頁":"返回地區選擇",children:"‹"/);
+assert.match(js, /"返回上一頁":"返回地區選擇",children:"‹ 返回"/);
 
 // The map modal has one named back control, while message-origin/source validation and commands remain.
 assert.equal((js.match(/station-map-close/g) || []).length, 1);

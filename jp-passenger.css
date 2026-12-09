@@ -1,0 +1,52 @@
+/* Passenger-specific layout. Keeping the existing React controls mounted preserves
+   the exact chosen route, retained picker and the single location watcher. */
+:root { font-size: 112.5%; }
+:root[data-jtr-large] { font-size: 143.75%; }
+.place-bar { gap: .36rem; padding-block: max(5px, env(safe-area-inset-top)) 5px; padding-inline: .7rem; flex-wrap: wrap; }
+.place-bar > span { margin-inline-end: auto; }
+.place-bar :is(.jtr-type-button,.place-switch) { width:auto; height:auto; min-height:44px; padding:.26em .55em; border-radius:9px; border:1px solid #98aec3; color:#fff; background:#1c3959; font-size:1rem; line-height:1.3; font-weight:750; }
+.place-bar .jtr-type-button[aria-pressed="true"] { color:#153641; background:#e2f7ed; border-color:#8bd8bf; }
+.app .top .map-free { min-height:3.1rem; margin-top:.75rem; background:#d2f3e8; color:#073f36; border:2px solid #71bcaa; font-weight:850; font-size:1.12rem; }
+.app .top .home-actions { margin-top:.45rem; }
+.app .jtr-itinerary-return { margin:0; padding:.35rem .8rem; min-height:44px; font-size:1rem; }
+[data-jtr-trip-view="trip"] > :is(.top,.confirm,.jtr-setup-journey,.result-alternatives,.results,.mini-warn,.note,.transfer-link),
+[data-jtr-trip-view="trip"] > div.panel:not(.jtr-trip-error),
+[data-jtr-trip-view="trip"] > .jtr-transfer-planner > :not(.auto-route-active) { display:none; }
+[data-jtr-trip-view="trip"] > .jtr-transfer-planner { margin:0; padding:.3rem .55rem .8rem; }
+[data-jtr-trip-view="trip"] .auto-route-active { border:1px solid #adbdce; border-top:4px solid #12665c; background:white; border-radius:16px; padding:.72rem .65rem; }
+[data-jtr-trip-view="trip"] .auto-route-heading .photo-label { color:#385166; font-size:.94rem; }
+[data-jtr-trip-view="trip"] .auto-route-title { color:#122e45; font-size:1.6rem; line-height:1.24; }
+.jtr-action-stop { display:flex; align-items:baseline; flex-wrap:wrap; gap:.1rem .5rem; margin:.55rem 0 .7rem; padding:.5rem .65rem; border-left:4px solid #a15d00; background:#fff1d6; color:#502f08; border-radius:0 9px 9px 0; overflow-wrap:anywhere; }
+.jtr-action-stop .jtr-action-label { font-size:.95rem; font-weight:750; }
+.jtr-action-stop strong { font-size:1.3rem; line-height:1.28; }
+.jtr-action-stop .jtr-action-line { font-size:.96rem; line-height:1.37; }
+.app .ride { scroll-margin-top:3.4rem; }
+.app .ride-toolbar { flex-wrap:wrap; gap:.15rem .5rem; }
+.app .ride-source { font-size:.94rem; font-weight:600; color:#42566a; }
+.app .jtr-alert-slot .ride-alert { margin:.55rem 0 .25rem; padding:.55rem .68rem; font-size:1.12rem; line-height:1.43; color:#502f08; background:#fff1d6; border-color:#a56813; }
+.app .jtr-alert-slot .ride-alert.warn { color:#641b25; background:#fff0f1; border-color:#a52c43; }
+.app .ride-next { font-size:1.9rem; }
+.app .journey-transfer { margin-block:.65rem; }
+[data-jtr-large] .app :is(.jp-diagram-reader,.dock,.auto-route-active,.station-preview-dialog) { overflow-wrap:anywhere; }
+@media(max-width:380px){ .place-bar { padding-inline:.45rem; } [data-jtr-large] .place-bar > span { padding-inline:.38rem; } .app .ride{margin-inline:.45rem;} }
+
+.jtr-direct-detail { margin:.65rem 0 .2rem; border-top:1px solid #c6d4e6; }
+.jtr-direct-detail > summary { padding:.52rem 0; min-height:44px; color:#3a5264; font-weight:700; cursor:pointer; }
+
+/* Narrow passenger reader: at 320px / 36px root, the 1.6rem number column,
+   .55rem gap and row padding left only 54px for station text. Stack the number
+   instead of shrinking type or clipping labels; keep native buttons and scroll.
+   Explicit zero-minimum tracks also prevent nested transfer text imposing an
+   intrinsic grid width. The original canvas and its zoom controls stay intact. */
+@media (max-width: 380px) {
+  .app .auto-route-diagram .jp-reader-station {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .auto-route-diagram .jp-reader-number {
+    inline-size: 1.6rem;
+    justify-self: start;
+  }
+  .app .auto-route-diagram .jp-reader-station-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

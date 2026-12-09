@@ -24,6 +24,7 @@ def setup(page):
         m.locator('#search-results button').filter(has_text=name).first.click()
         m.locator(action).click()
     expect(page.locator('.station-map-dialog')).to_have_count(0)
+    page.locator('.jtr-direct-detail > summary').click()
     failure = page.locator('.route-failure-all-stations[data-line-path="x9028"]')
     failure.locator('summary').click()
     expect(failure.locator('button')).to_have_count(20)
@@ -33,7 +34,7 @@ def setup(page):
     page.locator('[data-station-preview-back]').click()
     expect(page.locator('[data-station-preview]')).to_have_count(0)
     # This is the real trial-transfer planner, not a runnable synthetic route.
-    page.get_by_role('button', name='試吓轉線', exact=True).click()
+    page.get_by_role('button', name='查看轉車路線', exact=True).click()
     page.get_by_role('button', name='用這條路線', exact=True).click()
     expect(page.locator('[data-auto-route-station]')).to_have_count(10)
 
@@ -53,7 +54,12 @@ def state(page):
 def assert_station(page, row):
     row.scroll_into_view_if_needed()
     before = state(page)
+    # Browser automation can scroll an overflow container to make a target
+    # hittable. Compare navigation with the exact position on pointer-down,
+    # not an earlier automated scrollIntoView jitter before the user action.
+    row.evaluate("""el=>el.addEventListener('pointerdown',()=>{window.__previewTapScroll=[...document.querySelectorAll('.auto-route-viewport')].map(v=>[v.scrollTop,v.scrollLeft])},{once:true,capture:true})""")
     row.click()
+    before['diagram'] = page.evaluate('window.__previewTapScroll')
     view = page.locator('[data-station-preview][open]')
     expect(view).to_be_visible()
     payload = page.evaluate('window.lastPreview.station')
@@ -64,10 +70,10 @@ def assert_station(page, row):
     expect(view.locator('.leaflet-container')).to_be_visible()
     expect(view.locator('.station-preview-pin-label')).to_contain_text(payload['name'])
     expect(view.locator('.station-preview-status')).to_contain_text('N02 官方', timeout=15000)
-    assert state(page) == before
+    assert state(page) == before, (payload['name'], before, state(page))
     page.locator('[data-station-preview-back]').click()
     expect(page.locator('[data-station-preview]')).to_have_count(0)
-    assert state(page) == before
+    assert state(page) == before, (payload['name'], before, state(page))
     return payload
 
 

@@ -19,27 +19,45 @@
 .app .diagram-station-list summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #12645d; font-weight: 700; }
 .app .diagram-station-list > div { display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; }
 .app .diagram-station-list button { min-height: 44px; padding: 6px 10px; border: 1px solid #b8ccc7; border-radius: 8px; background: #fff; color: #112c47; font: inherit; cursor: pointer; }
-.station-preview-dialog { box-sizing: border-box; width: min(760px, calc(100vw - 24px)); height: min(760px, calc(100dvh - 24px)); max-width: none; max-height: none; margin: auto; padding: 16px; border: 1px solid #b8ccc7; border-radius: 18px; background: #fff; color: #112c47; box-shadow: 0 20px 80px #0005; }
-.station-preview-dialog[open] { display: flex; flex-direction: column; gap: 8px; }
+.station-preview-dialog { box-sizing: border-box; width: min(760px, calc(100vw - 24px)); height: min(880px, calc(100dvh - 24px)); max-width: none; max-height: none; margin: auto; padding: 16px; border: 1px solid #b8ccc7; border-radius: 18px; background: #fff; color: #112c47; box-shadow: 0 20px 80px #0005; overflow: hidden; font: 1rem/1.5 system-ui, sans-serif; }
+.station-preview-dialog[open] { display: flex; flex-direction: column; gap: 12px; }
 .station-preview-dialog::backdrop { background: rgba(10,27,43,.62); }
-.station-preview-dialog .station-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: none; }
-.station-preview-dialog h2 { flex: 1; min-width: 100px; font: 800 24px/1.3 system-ui, sans-serif; margin: 0; overflow-wrap: anywhere; }
-.station-preview-dialog button { min-height: 44px; padding: 8px 12px; border: 1px solid #8aa9a0; border-radius: 10px; background: #eff8f5; color: #124f47; font: 700 14px/1.3 system-ui, sans-serif; cursor: pointer; box-shadow: none; }
+.station-preview-dialog .station-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: none; padding-bottom: 10px; border-bottom: 1px solid #bfd3cb; }
+.station-preview-dialog h2 { flex: 1; min-width: 100px; font: 800 1.65rem/1.3 system-ui, sans-serif; margin: 0; overflow-wrap: anywhere; }
+.station-preview-dialog button { min-height: 48px; min-width: 44px; padding: 10px 12px; border: 1px solid #8aa9a0; border-radius: 10px; background: #eff8f5; color: #124f47; font: 700 1rem/1.4 system-ui, sans-serif; cursor: pointer; box-shadow: none; touch-action: manipulation; overflow-wrap: anywhere; }
 .station-preview-dialog button:focus-visible { outline: 3px solid #12645d; outline-offset: 2px; }
-.station-preview-dialog p { margin: 0; font: 14px/1.45 system-ui, sans-serif; }
-.station-preview-dialog .station-preview-identity { border-left: 5px solid #12645d; padding-left: 8px; font-weight: 700; }
-.station-preview-dialog #station-preview-note { color: #52616e; }
-.station-preview-dialog .station-preview-map { flex: 1 1 auto; min-height: 140px; width: 100%; border: 1px solid #bfd3cb; border-radius: 10px; background: #eef3f1; z-index: 0; }
+.station-preview-dialog button:disabled { background: #f2f4f4; border-color: #d1d9d7; color: #58666b; cursor: default; }
+.station-preview-dialog p { margin: 0; font: inherit; overflow-wrap: anywhere; }
+.station-preview-dialog .station-preview-content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 3px; scrollbar-gutter: stable; }
+.station-preview-dialog .station-preview-identity { border-left: 5px solid #12645d; padding-left: 8px; font-weight: 700; flex: none; }
+.station-preview-dialog [hidden] { display: none !important; }
+.station-preview-dialog .station-preview-journey { padding: 10px; border: 1px solid #bfd3cb; border-radius: 12px; background: #f5faf8; flex: none; }
+.station-preview-dialog .station-preview-position-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.station-preview-dialog .station-preview-position { font-weight: 800; font-size: 1.125rem; }
+.station-preview-dialog .station-preview-role { padding: 2px 8px; border-radius: 6px; background: #12645d; color: white; font-size: .9375rem; font-weight: 700; }
+.station-preview-dialog .station-preview-trip { margin-top: 4px; color: #465960; }
+.station-preview-dialog .station-preview-line-change { margin-top: 6px; font-weight: 700; }
+.station-preview-dialog .station-preview-adjacent { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; margin-top: 10px; }
+.station-preview-dialog .station-preview-adjacent button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; text-align: left; background: #fff; border: 2px solid #12645d; }
+.station-preview-dialog .station-preview-adjacent button:disabled { border-color: #d1d9d7; background: #f2f4f4; }
+.station-preview-dialog .station-preview-adjacent span { font-size: .9375rem; }
+.station-preview-dialog .station-preview-adjacent strong { font-size: 1.1875rem; line-height: 1.35; }
+.station-preview-dialog #station-preview-note { color: #465960; font-size: .9375rem; flex: none; }
+.station-preview-dialog .station-preview-map { box-sizing: border-box; flex: 1 0 260px; min-height: 260px; width: 100%; border: 1px solid #bfd3cb; border-radius: 10px; background: #eef3f1; z-index: 0; }
 .station-preview-dialog .station-preview-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
-.station-preview-dialog .station-preview-coordinates { font: 12px/1.4 ui-monospace, monospace; }
-.station-preview-dialog .station-preview-status { color: #52616e; font-size: 12px; }
+.station-preview-dialog .station-preview-coordinate-details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; }
+.station-preview-dialog .station-preview-coordinates { font: .875rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
+.station-preview-dialog .station-preview-status { color: #465960; font-size: .9375rem; flex: none; }
 .station-preview-dialog .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
-.station-preview-dialog .station-preview-pin-label { color: #112c47; font: 800 16px/1.3 system-ui, sans-serif; border: 2px solid #112c47; }
+.station-preview-dialog .station-preview-pin-label { color: #112c47; font: 800 1.125rem/1.3 system-ui, sans-serif; border: 2px solid #112c47; }
 @media (max-width: 480px) {
   .station-preview-dialog { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
-  .station-preview-dialog h2 { font-size: 21px; }
+  .station-preview-dialog h2 { flex-basis: 100%; font-size: 1.625rem; }
   .station-preview-dialog .station-preview-heading { gap: 6px; }
-  .station-preview-dialog .station-preview-heading button { padding: 8px; }
+  .station-preview-dialog .station-preview-heading button { padding: 10px 14px; }
+  .station-preview-dialog .station-preview-content { scrollbar-gutter: auto; }
+  .station-preview-dialog .station-preview-journey { padding: 8px; }
+  .station-preview-dialog .station-preview-adjacent button { padding: 8px; }
   .app button.auto-route-row[data-station-preview-trigger] { right: 5.8rem; }
 }
 

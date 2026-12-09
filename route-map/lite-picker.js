@@ -7,7 +7,7 @@
   const params = new URLSearchParams(location.search);
   if (!params.has('select')) params.set('select', 'destination');
   params.set('geometry', params.get('geometry') === 'site' ? 'site' : 'official');
-  params.set('v', 'route-map-assets-20261208-g3');
+  params.set('v', 'map-selection-20261209-v1');
   if (!embedded) params.set('wrapperBack', '1');
 
   const mapUrl = new URL('./index.html', location.href);
@@ -26,6 +26,10 @@
     if (event.origin !== location.origin) return;
 
     if (event.source === window.parent) {
+      if (event.data?.type === 'jtr-map-rejected') {
+        frame.contentWindow?.postMessage({ type: 'jtr-map-rejected' }, location.origin);
+        return;
+      }
       if (event.data?.type !== 'jtr-map-fullscreen') return;
       parentFullscreen = event.data.on === true;
       postFullscreen(parentFullscreen);

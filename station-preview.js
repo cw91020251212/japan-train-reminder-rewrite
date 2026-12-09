@@ -1,8 +1,8 @@
-/* Exact diagram station preview. No selection, GPS, storage or history side effects. */
+/* Exact geographic station preview. Never changes trip selection, GPS or reminders. */
 (() => {
   'use strict';
   if (window.JTRStationPreview) return;
-  let dialog, map, returnFocus, currentStation;
+  let dialog, map, returnFocus, currentStation, itinerary, activeRow;
   const assetRoot = new URL('./', document.currentScript.src);
   const cache = new Map();
   const loadJSON = relative => {
@@ -29,6 +29,77 @@
   const coordinates = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)
     && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180;
 
+  // The selected route's rendered rows are the itinerary contract. Never use a
+  // whole-line list, same-name lookup, or geometry order as journey context.
+  function captureItinerary(trigger, station) {
+    const direct = trigger?.closest?.('[data-auto-route-station][data-station-preview-trigger]');
+    let row = direct;
+    // The reader and canvas use the same ordered point keys. For a platform
+    // transfer, station.id may be the outgoing platform, not the original row ID.
+    const readerRow = trigger?.closest?.('[data-jp-reader-station]');
+    if (!row && readerRow) {
+      const diagram = readerRow.closest('[data-auto-route="diagram"]');
+      const index = [...diagram.querySelectorAll('[data-jp-reader-station]')].indexOf(readerRow);
+      const paired = diagram.querySelectorAll('.auto-route-canvas [data-auto-route-station]')[index];
+      if (paired?.dataset.autoRouteStation === readerRow.dataset.jpReaderStation &&
+          paired.dataset.stationPreviewTrigger === readerRow.dataset.jpReaderId) row = paired;
+    }
+    if (!row && station.id) {
+      const matches = [...document.querySelectorAll('[data-auto-route="active"] [data-auto-route-station][data-station-preview-trigger]')]
+        .filter(item => item.dataset.stationPreviewTrigger === String(station.id) && item.dataset.autoRouteStation === station.name);
+      if (matches.length === 1) row = matches[0];
+    }
+    const canvas = row?.closest('.auto-route-canvas');
+    if (!canvas?.closest('[data-auto-route="active"]') || row.dataset.autoRouteStation !== station.name) { itinerary = null; activeRow = null; return; }
+    const rows = [...canvas.querySelectorAll('[data-auto-route-station][data-station-preview-trigger]')];
+    if (!rows.length || !rows.includes(row)) { itinerary = null; activeRow = null; return; }
+    itinerary = { canvas, rows, identities: rows.map(item => [item.dataset.stationPreviewTrigger, item.dataset.autoRouteStation]) };
+    activeRow = row;
+  }
+  function validItinerary() {
+    return itinerary?.canvas.isConnected && itinerary.canvas.closest('[data-auto-route="active"]')
+      && itinerary.rows.every((row, index) => row.isConnected && itinerary.canvas.contains(row)
+      && row.dataset.stationPreviewTrigger === itinerary.identities[index][0]
+      && row.dataset.autoRouteStation === itinerary.identities[index][1])
+      && itinerary.rows.includes(activeRow);
+  }
+  function rowLine(row) {
+    const parts = row?.getAttribute('aria-label')?.split(' · ');
+    return parts?.length === 3 ? parts.slice(1).join(' · ') : '';
+  }
+  function renderContext(view) {
+    const context = view.querySelector('.station-preview-journey');
+    context.hidden = !validItinerary();
+    if (context.hidden) return;
+    const rows = itinerary.rows, index = rows.indexOf(activeRow);
+    view.querySelector('.station-preview-position').textContent = `行程第 ${index + 1} / ${rows.length} 站`;
+    view.querySelector('.station-preview-trip').textContent = `${rows[0].dataset.autoRouteStation} → ${rows.at(-1).dataset.autoRouteStation}`;
+    const transfer = activeRow.classList.contains('is-transfer');
+    const role = transfer ? (activeRow.querySelector('.auto-route-transfer-badge')?.textContent || '轉車站')
+      : activeRow.classList.contains('is-origin') ? '上車站'
+      : activeRow.classList.contains('is-destination') ? '落車站' : '途經站';
+    view.querySelector('.station-preview-role').textContent = role;
+    const change = view.querySelector('.station-preview-line-change');
+    const from = rowLine(rows[index - 1]), to = rowLine(rows[index + 1]);
+    const walking = activeRow.querySelector('.auto-route-walk-note')?.textContent || '';
+    change.textContent = [transfer && from && to && from !== to ? `轉線：${from} → ${to}` : '', walking].filter(Boolean).join('；');
+    change.hidden = !change.textContent;
+    [-1, 1].forEach(step => {
+      const button = view.querySelector(step < 0 ? '[data-station-preview-previous]' : '[data-station-preview-next]');
+      const adjacent = rows[index + step];
+      button.disabled = !adjacent;
+      button.querySelector('strong').textContent = adjacent?.dataset.autoRouteStation || (step < 0 ? '已是上車站' : '已是落車站');
+      button.setAttribute('aria-label', adjacent ? `${step < 0 ? '查看行程上一站' : '查看行程下一站'}：${adjacent.dataset.autoRouteStation}` : button.textContent);
+    });
+  }
+  function navigate(step) {
+    if (!validItinerary()) { renderContext(dialog); return; }
+    const next = itinerary.rows[itinerary.rows.indexOf(activeRow) + step];
+    if (!next) return;
+    // Invoke the real row handler, including its exact transfer-side identity.
+    // open() reuses this dialog; no close/open or history push per station.
+    next.click();
+  }
   function ensureDialog() {
     if (dialog?.isConnected) return dialog;
     const root = document.querySelector('main.app') || document.querySelector('main') || document.body;
@@ -37,19 +108,16 @@
     dialog.dataset.stationPreview = 'on';
     dialog.setAttribute('aria-labelledby', 'station-preview-title');
     dialog.setAttribute('aria-describedby', 'station-preview-note');
-    dialog.innerHTML = `<header class="station-preview-heading"><button type="button" data-station-preview-back aria-label="返回路線圖">← 返回路線圖</button><h2 id="station-preview-title"></h2></header><p class="station-preview-identity"></p><p id="station-preview-note">只供查看車站位置。</p><div class="station-preview-map" role="region" aria-label="車站位置地圖"></div><div class="station-preview-footer"><span class="station-preview-coordinates"></span><button type="button" data-station-preview-center>返回車站位置</button></div><p class="station-preview-status" role="status"></p>`;
+    dialog.innerHTML = `<header class="station-preview-heading"><button type="button" data-station-preview-back aria-label="返回路線圖">← 返回路線圖</button><h2 id="station-preview-title"></h2></header><div class="station-preview-content"><p class="station-preview-identity"></p><section class="station-preview-journey" aria-label="已選行程的車站位置" hidden><div class="station-preview-position-row"><p class="station-preview-position" aria-live="polite" aria-atomic="true"></p><span class="station-preview-role"></span></div><p class="station-preview-trip"></p><p class="station-preview-line-change" hidden></p><nav class="station-preview-adjacent" aria-label="查看相鄰行程車站"><button type="button" data-station-preview-previous><span>← 行程上一站</span><strong></strong></button><button type="button" data-station-preview-next><span>行程下一站 →</span><strong></strong></button></nav></section><p id="station-preview-note">車站位置預覽 · 不代表你目前的位置，不會更改行程或到站提醒。</p><div class="station-preview-map" role="region" aria-label="車站位置地圖"></div><div class="station-preview-footer"><button type="button" data-station-preview-center>返回車站位置</button><details class="station-preview-coordinate-details"><summary>精確座標</summary><span class="station-preview-coordinates"></span></details></div><p class="station-preview-status" role="status"></p></div>`;
     root.appendChild(dialog);
     dialog.querySelector('[data-station-preview-back]').addEventListener('click', requestClose);
+    dialog.querySelector('[data-station-preview-previous]').addEventListener('click', () => navigate(-1));
+    dialog.querySelector('[data-station-preview-next]').addEventListener('click', () => navigate(1));
     dialog.querySelector('[data-station-preview-center]').addEventListener('click', () => {
       if (map && coordinates(currentStation)) map.setView([currentStation.lat, currentStation.lng], 14);
     });
-    // Do not let the underlying full-screen diagram consume Escape.
     dialog.addEventListener('keydown', event => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        requestClose();
-      }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); requestClose(); }
     });
     dialog.addEventListener('cancel', event => { event.preventDefault(); requestClose(); });
     dialog.addEventListener('close', () => {
@@ -62,91 +130,89 @@
     });
     return dialog;
   }
-
   function requestClose() {
-    // History owner may prevent this request, go back, then emit preview-close.
     window.dispatchEvent(new CustomEvent('jtr:preview-close', { cancelable: true, detail: { reason: 'back' } }));
   }
   window.addEventListener('jtr:preview-close', event => {
     queueMicrotask(() => { if (!event.defaultPrevented && dialog?.open) dialog.close(); });
   });
   window.addEventListener('jtr:preview-show', () => {
-    if (currentStation && !dialog?.open) open(currentStation, returnFocus);
+    if (currentStation && !dialog?.open) open(currentStation, validItinerary() ? activeRow : returnFocus);
   });
-
   function open(station, trigger) {
     if (!station || !station.name) return;
     const view = ensureDialog();
     const newlyOpened = !view.open;
+    const focusedControl = !newlyOpened && view.contains(document.activeElement) ? document.activeElement : null;
     if (map) { map.remove(); map = null; }
     currentStation = station;
+    captureItinerary(trigger, station);
     view.dataset.stationPreview = station.name;
     if (!view.open) returnFocus = trigger instanceof HTMLElement || trigger instanceof SVGElement ? trigger : document.activeElement;
     view.querySelector('h2').textContent = station.name;
     view.querySelector('.station-preview-identity').textContent = [station.company, station.line].filter(Boolean).join(' · ');
     view.querySelector('.station-preview-identity').style.borderColor = station.color || '#12645d';
+    renderContext(view);
     view.querySelector('.station-preview-coordinates').textContent = coordinates(station)
       ? `${station.lat.toFixed(6)}, ${station.lng.toFixed(6)}` : '此圖沒有可核實座標';
+    view.querySelector('[data-station-preview-center]').disabled = !coordinates(station);
     const status = view.querySelector('.station-preview-status');
     const canvas = view.querySelector('.station-preview-map');
     canvas.replaceChildren();
     if (!view.open) view.showModal();
-    if (newlyOpened) window.dispatchEvent(new CustomEvent('jtr:preview-open', { detail: { station, dialog: view } }));
-    view.querySelector('[data-station-preview-back]').focus({ preventScroll: true });
+    window.dispatchEvent(new CustomEvent(newlyOpened ? 'jtr:preview-open' : 'jtr:preview-change', { detail: { station, dialog: view } }));
+    if (focusedControl && !focusedControl.disabled) focusedControl.focus({ preventScroll: true });
+    else view.querySelector('[data-station-preview-back]').focus({ preventScroll: true });
     if (!coordinates(station)) {
       status.textContent = '這個站未提供準確座標；不會用同名站代替。';
       return;
     }
     if (!window.L) {
-      status.textContent = '地圖元件未能載入。上方仍顯示此站的精確座標；請重新整理後重試。';
+      status.textContent = '地圖元件未能載入。精確座標仍可查看；請重新整理後重試。';
       return;
     }
     map = L.map(canvas, { zoomControl: true, attributionControl: true, keyboard: true }).setView([station.lat, station.lng], 14);
+    const previewMap = map;
+    let tileWarning = !navigator.onLine;
+    let geography = '紅色標記是所查看的車站。可拖動及縮放。';
+    const updateStatus = () => {
+      if (map !== previewMap || !view.open) return;
+      status.textContent = geography + (tileWarning ? ' 底圖暫時未能載入（可能離線）；仍可查看站名、行程站序及精確座標，空白處不是已載入的地圖。' : '');
+    };
     const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
     }).addTo(map);
-    let tileWarning = false;
-    tiles.on('tileerror', () => {
-      if (!tileWarning) { tileWarning = true; status.textContent = '底圖暫時未能載入；車站標記及路線仍按圖中座標顯示。'; }
-    });
-    const tracks = Array.isArray(station.tracks) ? station.tracks : [];
-    const previewMap = map;
+    tiles.on('tileerror', () => { tileWarning = true; updateStatus(); });
+    // No schematic fallback on geographic tiles: only verified official tracks.
     const lineLayers = L.layerGroup().addTo(previewMap);
-    let drawn = false;
-    function renderTracks(items, schematic) {
-      lineLayers.clearLayers();
-      drawn = false;
-      items.forEach(track => {
-      // Keep separate segments separate; never join across invalid points.
-      let segment = [];
-      const draw = () => {
-        if (segment.length >= 2) {
-          L.polyline(segment, { color: '#fff', weight: 9, opacity: .95, interactive: false }).addTo(lineLayers);
-          L.polyline(segment, { color: station.color || '#12645d', weight: 5, opacity: .9, dashArray: schematic ? '7 7' : null, interactive: false }).addTo(lineLayers);
-          drawn = true;
-        }
-        segment = [];
-      };
-      track.forEach(point => { if (coordinates(point)) segment.push([point.lat, point.lng]); else draw(); });
-      draw();
-      });
-    }
-    renderTracks(tracks, true);
     const markerOutline = L.circleMarker([station.lat, station.lng], { radius: 13, color: '#fff', weight: 7, fillColor: '#cf3d21', fillOpacity: 1, interactive: false }).addTo(map);
     const label = document.createElement('span');
     label.textContent = station.name;
     const stationMarker = L.circleMarker([station.lat, station.lng], { radius: 10, color: '#112c47', weight: 3, fillColor: '#cf3d21', fillOpacity: 1, interactive: false })
       .addTo(map).bindTooltip(label, { permanent: true, direction: 'top', offset: [0, -12], className: 'station-preview-pin-label' });
-    const fallbackStatus = drawn ? '紅色標記是此站；虛線只作站序示意，並非實際線形。可拖動及縮放。' : '紅色標記是此站。可拖動及縮放。';
-    status.textContent = fallbackStatus;
+    updateStatus();
     officialTracks(station).then(official => {
       if (map !== previewMap || !view.open || currentStation !== station || !official?.length) return;
-      renderTracks(official, false);
+      let drawn = false;
+      official.forEach(track => {
+        let segment = [];
+        const draw = () => {
+          if (segment.length >= 2) {
+            L.polyline(segment, { color: '#fff', weight: 9, opacity: .95, interactive: false }).addTo(lineLayers);
+            L.polyline(segment, { color: station.color || '#12645d', weight: 5, opacity: .9, interactive: false }).addTo(lineLayers);
+            drawn = true;
+          }
+          segment = [];
+        };
+        track.forEach(point => { if (coordinates(point)) segment.push([point.lat, point.lng]); else draw(); });
+        draw();
+      });
       markerOutline.bringToFront();
       stationMarker.bringToFront();
-      status.textContent = drawn ? '紅色標記是此站；彩色線為此路線的 N02 官方鐵路線形。可拖動及縮放。' : fallbackStatus;
-    }).catch(() => { /* The precise station marker and clearly labeled schematic remain usable. */ });
-    requestAnimationFrame(() => { if (map && view.open) map.invalidateSize(); });
+      if (drawn) geography = '紅色標記是所查看的車站；彩色線為此路線的 N02 官方鐵路線形，不代表整段行程。可拖動及縮放。';
+      updateStatus();
+    }).catch(() => { geography += ' 可靠鐵路線形未能載入；不以示意線代替。'; updateStatus(); });
+    requestAnimationFrame(() => { if (map === previewMap && view.open) map.invalidateSize(); });
   }
-  window.JTRStationPreview = Object.freeze({ open });
+  window.JTRStationPreview = Object.freeze({ open, get station() { return currentStation; } });
 })();

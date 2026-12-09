@@ -9,7 +9,7 @@ public BASE. WIDTHS=390,320,1280 selects viewports; BASELINE_ONLY=1 skips new
 preview assertions. No forced clicks, app-file edits, or commits are performed.
 
 The setup uses homepage Japan -> real embedded map search results -> origin /
-destination buttons -> '試吓轉線' -> '用這條路線'. No network interception or
+destination buttons -> '查看轉車路線' -> '用這條路線'. No network interception or
 synthetic route geometry is used. GPS is mocked and held still: navigation state
 is checked, not live train position. A real alternate 池上 -> 五反田 -> 目黒 route
 covers active GPS if the primary subway itinerary cannot start reminders.
@@ -150,6 +150,13 @@ def return_preview(page, before, native=False):
     preserved(page, before)
 
 
+def open_setup_picker(page):
+    if not page.locator('[data-map-open]').is_visible():
+        page.locator('[data-jtr-itinerary-back="back"]').click()
+        expect(page.locator('[data-jtr-itinerary-back="show"]')).to_be_visible()
+    page.locator('[data-map-open]').click()
+
+
 def baseline_layers(page):
     before = snapshot(page)
     page.locator('[data-auto-route-fullscreen="on"]').click()
@@ -157,7 +164,7 @@ def baseline_layers(page):
     page.locator('[data-auto-route-fullscreen="off"]').click()
     expect(page.locator('[data-auto-route-fullscreen="on"]')).to_be_visible()
     preserved(page, before, scroll=False)
-    page.locator('[data-map-open]').click()
+    open_setup_picker(page)
     frame = map_frame(page)
     # Returning to the same picker retains its previous toolbar expansion.
     if not frame.locator('.map-more').evaluate('el=>el.open'):
@@ -170,6 +177,8 @@ def baseline_layers(page):
     page.get_by_role('button', name='返回選站', exact=True).click()
     expect(page.locator('.station-map-dialog')).to_have_count(0)
     preserved(page, before, scroll=False)
+    if page.locator('[data-jtr-itinerary-back=show]').is_visible():
+        page.locator('[data-jtr-itinerary-back=show]').click()
     print('Baseline: full-screen enter/Back, picker, 47-region chooser, Osaka selection and close preserve route.', flush=True)
 
 
@@ -233,7 +242,7 @@ def candidate_layers(page, width):
     # after preservation assertions, then check its native layered Back behavior.
     page.get_by_role('button', name='停止提醒', exact=True).click()
     before = snapshot(page)
-    page.locator('[data-map-open]').click()
+    open_setup_picker(page)
     frame = map_frame(page)
     # Returning to the same picker retains its previous toolbar expansion.
     if not frame.locator('.map-more').evaluate('el=>el.open'):

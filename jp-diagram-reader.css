@@ -1,0 +1,158 @@
+/* JP itinerary only. Keep the original canvas mounted, with its zoom/scroll.
+   Native details owns disclosure; native overflow owns one-finger scrolling.
+   No touch interception, history changes, extra Back button or duplicated toolbar. */
+.auto-route-diagram .jp-diagram-reader {
+  margin-block-start: .6rem;
+  min-width: 0;
+  border: 2px solid #527b94;
+  border-radius: 12px;
+  background: #fff;
+  color: #132842;
+}
+.auto-route-diagram .jp-diagram-reader > summary {
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: .65rem .7rem;
+  cursor: pointer;
+  font-size: 1.05rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  background: #e8f1ff;
+  border-radius: 10px;
+}
+.auto-route-diagram .jp-diagram-reader > summary::marker { color: #254fa5; }
+.auto-route-diagram .jp-reader-summary-note {
+  display: block;
+  margin-block-start: .15rem;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.auto-route-diagram .jp-reader-body { padding: .65rem; }
+.auto-route-diagram .jp-reader-help {
+  margin: 0 0 .65rem;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #465d78;
+  overflow-wrap: anywhere;
+}
+.auto-route-diagram .jp-reader-stations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .65rem;
+}
+.auto-route-diagram .jp-reader-stations > li { min-width: 0; margin: 0; padding: 0; }
+.auto-route-diagram .jp-reader-station {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 104px;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: .55rem;
+  align-items: start;
+  padding: .7rem .6rem;
+  border: 1px solid #839bb3;
+  border-inline-start: 5px solid var(--jp-reader-line, #527b94);
+  border-radius: 10px;
+  text-align: start;
+  background: #fff;
+  color: #132842;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.45;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+}
+.auto-route-diagram .jp-reader-number {
+  display: grid;
+  place-items: center;
+  min-height: 1.6rem;
+  border: 1px solid #839bb3;
+  border-radius: 50%;
+  font-size: .85rem;
+  font-weight: 800;
+  color: #254fa5;
+  background: #e8f1ff;
+}
+.auto-route-diagram .jp-reader-station-content {
+  min-width: 0;
+  display: grid;
+  gap: .2rem;
+}
+.auto-route-diagram .jp-reader-role { font-weight: 700; color: #465d78; }
+.auto-route-diagram .jp-reader-name { font-size: 1.3rem; line-height: 1.4; }
+.auto-route-diagram .jp-reader-line { color: #465d78; }
+.auto-route-diagram .jp-reader-transfer {
+  display: grid;
+  gap: .25rem;
+  padding: .45rem;
+  margin-block: .25rem;
+  border: 1px solid #a27224;
+  border-radius: 6px;
+  color: #663e06;
+  background: #fff3da;
+}
+.auto-route-diagram .jp-reader-current { color: #075a50; font-weight: 800; }
+.auto-route-diagram .jp-reader-map-affordance {
+  margin-block-start: .3rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  color: #254fa5;
+}
+.auto-route-diagram .jp-reader-station:hover { background: #f4f8ff; }
+.auto-route-diagram .jp-diagram-reader > summary:focus-visible,
+.auto-route-diagram .jp-reader-station:focus-visible {
+  outline: 3px solid #254fa5;
+  outline-offset: 2px;
+}
+.auto-route-diagram.has-jp-reader > .auto-route-viewport,
+.auto-route-diagram.has-jp-reader > .auto-route-hint { display: none; }
+/* A single native scrolling region in fullscreen. The existing toolbar and
+   origin/destination actions remain outside it, as in the original view. */
+.auto-route-diagram.is-expanded .jp-diagram-reader { flex: none; }
+.auto-route-diagram.is-expanded .jp-diagram-reader[open] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+}
+.auto-route-diagram.is-expanded .jp-diagram-reader[open] > summary {
+  border-bottom: 1px solid #839bb3;
+}
+/* Leave a useful reader viewport even in landscape or at large system type.
+   Long control labels remain scrollable; no absolute-position station rows. */
+@media (max-height: 520px) {
+  .auto-route-diagram.is-expanded { overflow-y: auto; }
+  .auto-route-diagram.is-expanded .jp-diagram-reader[open] {
+    flex: none;
+    max-height: 65dvh;
+    min-height: 160px;
+  }
+}
+/* Existing zoom controls: fixed generous hit boxes, nonshrinking labels, and
+   wrapping prevent the percentage label covering +/- at 200% system type. */
+.auto-route-diagram .auto-route-toolbar,
+.auto-route-diagram .auto-route-zoom {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.auto-route-diagram .auto-route-zoom { gap: 8px; }
+.auto-route-diagram .auto-route-zoom > * { flex-shrink: 0; }
+.auto-route-diagram .auto-route-zoom-button {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  flex: 0 0 48px;
+}
+.auto-route-diagram .auto-route-zoom-level {
+  min-width: 3ch;
+  padding-inline: .1rem;
+}
