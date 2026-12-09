@@ -99,6 +99,9 @@
   font-weight: 850;
   min-height: 64px;
 }
+/* Leave space below the old Japan card before the first menu action.
+   Never turn a quick second touch in the same spot into a map selection. */
+.app .top > [data-map-open] { margin-block-start: 2.4rem; }
 @media (max-width: 380px) {
   .app .simple-route-options { padding: .35rem; }
   .app .simple-route-proposal { padding: .5rem; }
