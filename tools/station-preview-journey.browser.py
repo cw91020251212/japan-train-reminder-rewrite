@@ -36,7 +36,13 @@ def setup(page):
     candidate = page.locator('[data-auto-route="options"] [data-auto-route-station]').first
     candidate.scroll_into_view_if_needed()
     candidate.click()
-    expect(page.locator('.station-preview-journey')).to_be_hidden()
+    # Proposed itineraries may be mapped; they must not claim to be applied.
+    expect(page.locator('.station-preview-journey')).to_be_visible()
+    expect(page.locator('[data-station-preview][open]')).to_have_attribute('data-journey-map', 'overview')
+    expect(page.locator('.journey-map-stop')).to_have_count(10)
+    candidate_context = page.locator('.station-preview-journey')
+    assert not any(label in candidate_context.inner_text() + (candidate_context.get_attribute('aria-label') or '')
+                   for label in ['已選行程', '已套用', '已應用', '已应用']), 'proposed route labelled applied'
     page.locator('[data-station-preview-back]').click()
     expect(page.locator('[data-station-preview]')).to_have_count(0)
     page.get_by_role('button', name='用這條路線', exact=True).click()
@@ -79,7 +85,10 @@ with sync_playwright() as p:
             # Keep local route data available; deny network basemap and official
             # geometry to prove exact itinerary readout needs neither.
             context.route('**/data/official-geometry/**', lambda route: route.abort())
+            context.route('**/data/official-geometry-region/**', lambda route: route.abort())
+            context.route('**/data/osm-derived/**', lambda route: route.abort())
             context.route('https://*.tile.openstreetmap.org/**', lambda route: route.abort())
+            context.route('https://tiles.openfreemap.org/**', lambda route: route.abort())
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -124,8 +133,11 @@ with sync_playwright() as p:
                     assert box['width'] >= 44 and box['height'] >= 44
                 if offline:
                     expect(view.locator('.station-preview-status')).to_contain_text('底圖暫時未能載入')
-                    expect(view.locator('.station-preview-status')).to_contain_text('不以示意線代替')
-                    assert view.locator('path.leaflet-interactive').count() == 0
+                    # Explicit guide paths are now valid without official geometry;
+                    # station markers remain interactive and are not railway tracks.
+                    expect(view.locator('.station-preview-status')).to_contain_text('示意')
+                    expect(view.locator('.journey-map-track[data-kind="track"]')).to_have_count(0)
+                    assert view.locator('.journey-map-track[data-kind="guide"]').count() > 0
                 if scale > 1:
                     view.locator('.station-preview-map').scroll_into_view_if_needed()
                     page.screenshot(path=str(SHOTS / f'journey-map-{width}-{scale}x.png'))

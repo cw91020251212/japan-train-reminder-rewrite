@@ -40,7 +40,18 @@ def setup(page):
     page.locator('[data-place="jp"]').tap()
     page.locator('[data-map-open]').tap()
     frame = nav.map_frame(page)
-    nav.choose_map_station(frame, '神田', '#pick-origin')
+    # 神田 also has valid 中央線快速 identities. Exercise the original rider's
+    # 山手線→日比谷線 trip explicitly instead of taking the first same-name line.
+    frame.locator('#station-search').fill('神田')
+    frame.get_by_role('button', name='搜尋車站', exact=True).click()
+    frame.locator('#search-results button').filter(has=frame.locator('span').get_by_text('神田', exact=True)).filter(has_text='山手線').first.click()
+    expect(frame.locator('#selected-name')).to_have_text('神田')
+    frame.locator('#line-panel-summary').click()
+    choices = frame.locator('#line-chooser option').evaluate_all('(es)=>es.map(e=>[e.value,e.textContent])')
+    yamanote = [value for value, label in choices if '山手線' in label and '東日本旅客鉄道' in label]
+    assert len(yamanote) == 1, choices
+    frame.locator('#line-chooser').select_option(yamanote[0])
+    frame.locator('#pick-origin').click()
     nav.choose_map_station(frame, '広尾', '#pick-destination')
     expect(page.locator('.station-map-dialog')).to_have_count(0)
     page.wait_for_timeout(250)

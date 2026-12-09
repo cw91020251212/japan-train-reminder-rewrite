@@ -7,7 +7,7 @@
   const params = new URLSearchParams(location.search);
   if (!params.has('select')) params.set('select', 'destination');
   params.set('geometry', params.get('geometry') === 'site' ? 'site' : 'official');
-  params.set('v', 'map-selection-20261209-v1');
+  params.set('v', 'journey-map-v1');
   if (!embedded) params.set('wrapperBack', '1');
 
   const mapUrl = new URL('./index.html', location.href);

@@ -69,7 +69,12 @@ def assert_station(page, row):
     assert payload['company'] == source['company'] and payload['line'] == source['line']
     expect(view.locator('.leaflet-container')).to_be_visible()
     expect(view.locator('.station-preview-pin-label')).to_contain_text(payload['name'])
-    expect(view.locator('.station-preview-status')).to_contain_text('N02 官方', timeout=15000)
+    if view.get_attribute('data-journey-map') == 'overview':
+        expect(view.locator('.journey-map-stop')).to_have_count(10)
+        expect(view.locator('.journey-map-track').first).to_be_attached(timeout=15000)
+        expect(view.locator('.journey-map-legend')).to_be_visible()
+    else:
+        expect(view.locator('.station-preview-status')).to_contain_text('N02 官方', timeout=15000)
     assert state(page) == before, (payload['name'], before, state(page))
     page.locator('[data-station-preview-back]').click()
     expect(page.locator('[data-station-preview]')).to_have_count(0)
@@ -95,8 +100,13 @@ with sync_playwright() as p:
         target.scroll_into_view_if_needed();target.focus();target.press('Enter')
         expect(page.locator('[data-station-preview="二重橋前"][open]')).to_be_visible()
         page.wait_for_timeout(400)
-        # Both actual OSM tiles and exact official line paths must be visibly present.
-        expect(page.locator('[data-station-preview] .leaflet-tile-loaded').first).to_be_visible(timeout=15000)
+        # Journey maps use a rail-free vector basemap, not original OSM raster.
+        view = page.locator('[data-station-preview][open]')
+        if view.get_attribute('data-journey-map') == 'overview':
+            expect(view.locator('.journey-map-stop')).to_have_count(10)
+            expect(view.locator('.journey-map-track').first).to_be_attached(timeout=15000)
+        else:
+            expect(view.locator('.leaflet-tile-loaded').first).to_be_visible(timeout=15000)
         page.screenshot(path=str(SHOTS/f'preview-{width}.png'))
         page.keyboard.press('Escape');expect(page.locator('[data-station-preview]')).to_have_count(0)
         # Forward restored retained exact station, with one open event per opening.
@@ -113,7 +123,7 @@ with sync_playwright() as p:
         page.locator('[data-auto-route-fullscreen="off"]').click()
         assert not errors,errors
         assert page.evaluate('document.body.scrollWidth<=innerWidth')
-        print(width,'PASS all 10 exact stations, official geometry, OSM tiles, keyboard, Forward, full-screen, dot hit, no state/GPS mutation',flush=True)
+        print(width,'PASS all 10 exact stations, journey layers or station-detail geometry, keyboard, Forward, full-screen, dot hit, no state/GPS mutation',flush=True)
         context.close()
     browser.close()
 print('PASS station-preview.browser.py',flush=True)

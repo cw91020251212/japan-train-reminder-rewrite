@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   if (window.JTRStationPreview) return;
-  let dialog, map, returnFocus, currentStation, itinerary, activeRow;
+  let dialog, map, returnFocus, currentStation, itinerary, activeRow, journeyLayer, payload;
   const assetRoot = new URL('./', document.currentScript.src);
   const cache = new Map();
   const loadJSON = relative => {
@@ -69,6 +69,19 @@
   }
   function renderContext(view) {
     const context = view.querySelector('.station-preview-journey');
+    if(payload){
+      const j=payload,i=j.index,s=j.stops[i],n=j.stops.length,l=j.legs,role=i===0?'上車站':i===n-1?'落車站':s.role==='transfer'?'轉車站':'途經站';
+      context.hidden=false; context.setAttribute('aria-label',j.proposed?'建議行程嘅車站位置':'行程嘅車站位置');
+      view.querySelector('.station-preview-position').textContent=`行程第 ${i+1} / ${n} 站`;
+      view.querySelector('.station-preview-role').textContent=role;
+      view.querySelector('.station-preview-trip').textContent=`${j.stops[0].name} → ${j.stops[n-1].name}`;
+      const prev=l[Math.max(0,(s.legIndex||0)-1)], next=l[s.legIndex||0], change=view.querySelector('.station-preview-line-change');
+      const transfer=s.transfer;
+      const walk=s.walkingText || activeRow?.querySelector('.auto-route-walk-note')?.textContent || (Number.isFinite(transfer?.distanceM)? `${transfer.sameName?'站內步行約':'轉車步行約'} ${Math.round(transfer.distanceM)} 米`: '');
+      change.textContent=s.role==='transfer'?[prev!==next&&prev&&next?`轉線：${prev.line} → ${next.line}`:'轉車站',walk].filter(Boolean).join('；'):'';change.hidden=!change.textContent;
+      [-1,1].forEach(step=>{const btn=view.querySelector(step<0?'[data-station-preview-previous]':'[data-station-preview-next]');const adj=j.stops[i+step];btn.disabled=!adj;btn.querySelector('strong').textContent=adj?.name||(step<0?'已是上車站':'已是落車站');btn.setAttribute('aria-label',adj?`查看行程${step<0?'上':'下'}一站：${adj.name}`:btn.textContent)});
+      return;
+    }
     context.hidden = !validItinerary();
     if (context.hidden) return;
     const rows = itinerary.rows, index = rows.indexOf(activeRow);
@@ -92,7 +105,15 @@
       button.setAttribute('aria-label', adjacent ? `${step < 0 ? '查看行程上一站' : '查看行程下一站'}：${adjacent.dataset.autoRouteStation}` : button.textContent);
     });
   }
+  function selectJourneyStop(index){
+    if(!payload || !Number.isInteger(index) || index<0 || index>=payload.stops.length || index===payload.index)return;
+    const row=validItinerary()&&itinerary.rows[index];
+    if(row?.isConnected && row.dataset.autoRouteStation===payload.stops[index].name){row.click();return;}
+    const p=payload.stops[index],leg=payload.legs[p.legIndex||0]||payload.legs[0];
+    open({...p,company:p.company||leg.company,line:p.line||leg.line,pathId:p.pathId||leg.pathId,color:p.color||leg.color,journey:{...payload,index}},returnFocus);
+  }
   function navigate(step) {
+    if(payload){selectJourneyStop(payload.index+step);return;}
     if (!validItinerary()) { renderContext(dialog); return; }
     const next = itinerary.rows[itinerary.rows.indexOf(activeRow) + step];
     if (!next) return;
@@ -108,12 +129,14 @@
     dialog.dataset.stationPreview = 'on';
     dialog.setAttribute('aria-labelledby', 'station-preview-title');
     dialog.setAttribute('aria-describedby', 'station-preview-note');
-    dialog.innerHTML = `<header class="station-preview-heading"><button type="button" data-station-preview-back aria-label="返回路線圖">← 返回路線圖</button><h2 id="station-preview-title"></h2></header><div class="station-preview-content"><p class="station-preview-identity"></p><section class="station-preview-journey" aria-label="已選行程的車站位置" hidden><div class="station-preview-position-row"><p class="station-preview-position" aria-live="polite" aria-atomic="true"></p><span class="station-preview-role"></span></div><p class="station-preview-trip"></p><p class="station-preview-line-change" hidden></p><nav class="station-preview-adjacent" aria-label="查看相鄰行程車站"><button type="button" data-station-preview-previous><span>← 行程上一站</span><strong></strong></button><button type="button" data-station-preview-next><span>行程下一站 →</span><strong></strong></button></nav></section><p id="station-preview-note">車站位置預覽 · 不代表你目前的位置，不會更改行程或到站提醒。</p><div class="station-preview-map" role="region" aria-label="車站位置地圖"></div><div class="station-preview-footer"><button type="button" data-station-preview-center>返回車站位置</button><details class="station-preview-coordinate-details"><summary>精確座標</summary><span class="station-preview-coordinates"></span></details></div><p class="station-preview-status" role="status"></p></div>`;
+    dialog.innerHTML = `<header class="station-preview-heading"><button type="button" data-station-preview-back aria-label="返回路線圖">← 返回路線圖</button><h2 id="station-preview-title"></h2></header><div class="station-preview-content"><div class="journey-map-summary" hidden><strong class="journey-map-route"></strong><span class="journey-map-count"></span></div><p class="station-preview-identity"></p><section class="station-preview-journey" aria-label="已選行程的車站位置" hidden><div class="station-preview-position-row"><p class="station-preview-position" aria-live="polite" aria-atomic="true"></p><span class="station-preview-role"></span></div><p class="station-preview-trip"></p><p class="station-preview-line-change" hidden></p><nav class="station-preview-adjacent" aria-label="查看相鄰行程車站"><button type="button" data-station-preview-previous><span>← 行程上一站</span><strong></strong></button><button type="button" data-station-preview-next><span>行程下一站 →</span><strong></strong></button></nav></section><p id="station-preview-note">車站位置預覽 · 不代表你目前的位置，不會更改行程或到站提醒。</p><div class="station-preview-map" role="region" aria-label="車站位置地圖"></div><div class="journey-map-controls" hidden><button type="button" data-journey-map-fit>顯示全程</button></div><section class="journey-map-extras" hidden><div class="journey-map-legend" aria-label="本程乘搭路段"></div><p class="journey-map-symbols">白圈：沿途站　綠圈：上落車　金圈：轉車　紅圈：所選站</p><p class="journey-track-key" hidden></p><details class="journey-map-stops"><summary>查看全部車站</summary><ol class="journey-map-stop-list"></ol></details></section><div class="station-preview-footer"><button type="button" data-station-preview-center>返回車站位置</button><details class="station-preview-coordinate-details"><summary>精確座標</summary><span class="station-preview-coordinates"></span></details></div><p class="station-preview-status" role="status"></p></div>`;
     root.appendChild(dialog);
     dialog.querySelector('[data-station-preview-back]').addEventListener('click', requestClose);
     dialog.querySelector('[data-station-preview-previous]').addEventListener('click', () => navigate(-1));
     dialog.querySelector('[data-station-preview-next]').addEventListener('click', () => navigate(1));
+    dialog.querySelector('[data-journey-map-fit]').addEventListener('click',()=>journeyLayer?.fit());
     dialog.querySelector('[data-station-preview-center]').addEventListener('click', () => {
+      if(journeyLayer){journeyLayer.detail();return;}
       if (map && coordinates(currentStation)) map.setView([currentStation.lat, currentStation.lng], 14);
     });
     dialog.addEventListener('keydown', event => {
@@ -121,6 +144,7 @@
     });
     dialog.addEventListener('cancel', event => { event.preventDefault(); requestClose(); });
     dialog.addEventListener('close', () => {
+      journeyLayer?.destroy(); journeyLayer=null;
       if (map) { map.remove(); map = null; }
       const closedDialog = dialog;
       closedDialog.remove();
@@ -144,7 +168,10 @@
     const view = ensureDialog();
     const newlyOpened = !view.open;
     const focusedControl = !newlyOpened && view.contains(document.activeElement) ? document.activeElement : null;
-    if (map) { map.remove(); map = null; }
+    const incoming=window.JTRJourneyMap?.acceptable(station.journey)?station.journey:null;
+    const reuse=!!(map && incoming && journeyLayer && journeyLayer.key===window.JTRJourneyMap.key(incoming));
+    if(!reuse){journeyLayer?.destroy();journeyLayer=null;if(map){map.remove();map=null;}delete view.dataset.journeyDrawn;}
+    payload=incoming;
     currentStation = station;
     captureItinerary(trigger, station);
     view.dataset.stationPreview = station.name;
@@ -152,24 +179,42 @@
     view.querySelector('h2').textContent = station.name;
     view.querySelector('.station-preview-identity').textContent = [station.company, station.line].filter(Boolean).join(' · ');
     view.querySelector('.station-preview-identity').style.borderColor = station.color || '#12645d';
+    const j=payload;
+    const center=view.querySelector('[data-station-preview-center]');
+    const centerGroup=view.querySelector(j?'.journey-map-controls':'.station-preview-footer');
+    if(center.parentElement!==centerGroup){if(j)centerGroup.append(center);else centerGroup.prepend(center);}
+    for(const sel of ['.journey-map-summary','.journey-map-controls','.journey-map-extras'])view.querySelector(sel).hidden=!j;
+    view.querySelector('[data-station-preview-center]').textContent=j?'放大所選站':'返回車站位置';
+    const back=view.querySelector('[data-station-preview-back]');
+    back.textContent=returnFocus?.closest?.('[data-open-journey-map], [data-direct-station-preview]')?'← 返回行程':'← 返回路線圖';back.setAttribute('aria-label',back.textContent.slice(2));
+    if(j){view.dataset.hasJourney='yes';view.querySelector('.journey-map-route').textContent=(j.proposed?'建議行程：':'')+`${j.stops[0].name} → ${j.stops.at(-1).name}`;}
+    else{delete view.dataset.hasJourney;delete view.dataset.journeyMap;}
+    view.querySelector('#station-preview-note').textContent=j?'只顯示本程路段；點車站圓圈可睇站名。':'車站位置預覽 · 不代表你目前的位置，不會更改行程或到站提醒。';
     renderContext(view);
     view.querySelector('.station-preview-coordinates').textContent = coordinates(station)
       ? `${station.lat.toFixed(6)}, ${station.lng.toFixed(6)}` : '此圖沒有可核實座標';
     view.querySelector('[data-station-preview-center]').disabled = !coordinates(station);
     const status = view.querySelector('.station-preview-status');
     const canvas = view.querySelector('.station-preview-map');
-    canvas.replaceChildren();
+    if(!reuse)canvas.replaceChildren();
+    canvas.setAttribute('aria-label',j?'全程地圖：只顯示本程車站及乘搭路段':'車站位置地圖');
     if (!view.open) view.showModal();
     window.dispatchEvent(new CustomEvent(newlyOpened ? 'jtr:preview-open' : 'jtr:preview-change', { detail: { station, dialog: view } }));
     if (focusedControl && !focusedControl.disabled) focusedControl.focus({ preventScroll: true });
     else view.querySelector('[data-station-preview-back]').focus({ preventScroll: true });
-    if (!coordinates(station)) {
+    if(reuse){journeyLayer.select(j.index);return;}
+    if (!coordinates(station) && !j) {
       status.textContent = '這個站未提供準確座標；不會用同名站代替。';
       return;
     }
     if (!window.L) {
       status.textContent = '地圖元件未能載入。精確座標仍可查看；請重新整理後重試。';
       return;
+    }
+    if(j){
+      const first=j.stops.find(coordinates);if(!first){status.textContent='未有可核實嘅車站座標。';return;}
+      map=L.map(canvas,{zoomControl:true,attributionControl:true,keyboard:true,doubleClickZoom:false,fadeAnimation:false,zoomSnap:.25,zoomDelta:.75,minZoom:3,maxZoom:19,scrollWheelZoom:false}).setView([first.lat,first.lng],12);
+      journeyLayer=window.JTRJourneyMap.mount(map,view,j,selectJourneyStop,loadJSON);return;
     }
     map = L.map(canvas, { zoomControl: true, attributionControl: true, keyboard: true }).setView([station.lat, station.lng], 14);
     const previewMap = map;
