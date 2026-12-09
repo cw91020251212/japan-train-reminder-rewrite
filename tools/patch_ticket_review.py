@@ -72,6 +72,70 @@ function jtrTicketReviewV1(){
     one('(0,l.jsx)("input",{ref:n5,type:"file",accept:"image/*",hidden:!0,onChange:e=>{var n;tz(null==(n=e.target.files)?void 0:n[0])}})', '(0,l.jsx)("input",{ref:n5,type:"file",accept:"image/*","data-ticket-library-input":"on",hidden:!0,onChange:e=>jtrTicketReadV1(e.target.files?.[0])}),(0,l.jsx)("input",{ref:jtrCamera,type:"file",accept:"image/*",capture:"environment","data-ticket-camera-input":"on",hidden:!0,onChange:e=>jtrTicketReadV1(e.target.files?.[0])})')
     one('function tV(e){var n;if("idle"!==ek)return;t_()', 'function tV(e){var n;if("idle"!==ek)return;jtrSetTicketDraft(null);t_()')
     one('let e=nC.current;nC.current=null,null==e||e.abort(),t_()', 'let e=nC.current;jtrSetTicketDraft(null);nC.current=null,null==e||e.abort(),t_()')
+anchors += ['function jtrGeminiReviewV1(', 'function jtrGeminiPanelV1(', '"data-ticket-gemini":"on"']
+if anchors[-1] not in s:
+    one('jtrAfterReview=(0,a.useRef)(null),', 'jtrAfterReview=(0,a.useRef)(null),jtrGeminiPanel=(0,a.useRef)(null),[jtrGeminiError,jtrSetGeminiError]=(0,a.useState)(""),')
+    one('function tV(e){var n;if("idle"!==ek)return;jtrSetTicketDraft(null);t_()', 'function tV(e){var n;if("idle"!==ek)return;jtrClearGeminiV1();jtrLastReview.current=null;jtrSetTicketDraft(null);t_()')
+    one('(null==nE?void 0:nE.departureStation)&&(null==(n=e.origin)?void 0:n.name)!==nE.departureStation||n$(e.origin)', 'nE?.jtrGeminiSource?(nA(null),n$(e.origin)):(null==nE?void 0:nE.departureStation)&&(null==(n=e.origin)?void 0:n.name)!==nE.departureStation||n$(e.origin)')
+    one('let e=nC.current;jtrSetTicketDraft(null);nC.current=null,null==e||e.abort(),t_()', 'let e=nC.current;jtrClearGeminiV1();jtrLastReview.current=null;jtrSetTicketDraft(null);nC.current=null,null==e||e.abort(),t_()')
+    one('message+" 亦可重影或用地圖揀站。"', 'message+" 可以重影、改用 Gemini，或者用地圖揀站。"')
+    one('if(!m||!m.departureStation&&!m.arrivalStation&&!m.query)return;', 'if(!m||!m.departureStation&&!m.arrivalStation&&!m.query)return;\n if(jtrTicketDraft.source==="gemini")m={...m,jtrGeminiSource:true,requiresRouteVerification:true};')
+    one('onChooseDestination:v,onStart:j', 'onChooseDestination:v,onGeminiRoute:jtrVerifyGemini,onStart:j')
+    one('if(u.requiresRouteVerification)return(0,l.jsxs)("section",', '''if(u.requiresRouteVerification&&u.jtrGeminiSource)return(0,l.jsxs)("section",{className:"panel ticket-journey","data-ticket-journey":"on",children:[
+ (0,l.jsxs)("h2",{className:"journey-stations","data-journey-stations":"on",children:[(0,l.jsx)("span",{children:"上車站 "+(u.departureStation||"未讀到")})," → ",(0,l.jsx)("span",{children:"落車站 "+(h||"未選")})]}),
+ (0,l.jsx)("p",{className:"journey-warn",children:"已套用票面站名。請對照今程實際乘搭嘅路線同停站。"}),
+ jtrVerifyGemini&&q.options.length>0&&u.ticketDetails?.ticketKind==="base-fare"&&!u.trainName&&(0,l.jsx)("button",{type:"button",className:"action primary","data-ticket-gemini-route":"on",onClick:jtrVerifyGemini,children:"核對路線及停站"}),
+ b&&(0,l.jsx)("button",{type:"button",className:"secondary","data-ticket-gemini-map":"on",onClick:b,children:"在地圖揀上落車站"})
+]});
+if(u.requiresRouteVerification)return(0,l.jsxs)("section",''')
+    one('onChooseDestination:()=>tG(),onStart:', 'onChooseDestination:()=>tG(),onGeminiRoute:()=>{if(ek==="idle"&&tl.current==="idle")nA(prev=>prev?.jtrGeminiSource&&prev.ticketDetails?.ticketKind==="base-fare"&&!prev.trainName?{...prev,requiresRouteVerification:false}:prev)},onStart:')
+    one('onTransfer:()=>{var e,n,t,l;let a=', 'onTransfer:()=>{if(nZ?.jtrGeminiSource){if(ek==="idle"&&tl.current==="idle")tG("origin");return}var e,n,t,l;let a=')
+    one('function jtrTicketReviewV1(){', '''function jtrGeminiReviewV1(event){
+ event.preventDefault();
+ if(nI||nO||nC.current||ek!=="idle"||tl.current!=="idle")return;
+ const form=event.currentTarget,box=form.querySelector("[data-ticket-gemini-result]"),view=window.JTRTicketView,api=window.RailTicketParser;
+ const text=view?.readGeminiText?.(box?.value);
+ if(!text){jtrSetGeminiError("請貼上 Gemini 回覆嘅純文字，唔好貼相片、程式碼或空白內容。");box?.focus();return}
+ try{
+  const parsed=api.parse(text,{stations:N});
+  const match=api.toLegacyMatch(parsed);
+  jtrClearGeminiV1();
+  jtrSetTicketDraft({parsed,match,source:"gemini"});nk(null);
+ }catch{jtrSetGeminiError("未能處理呢段文字。可再複製 Gemini 嘅票面原文，或者用地圖揀站。")}
+}
+function jtrClearGeminiV1(){
+ const panel=jtrGeminiPanel.current;
+ if(panel){panel.querySelector("form")?.reset();panel.open=false}
+ jtrSetGeminiError("");
+}
+function jtrOpenGeminiPanelV1(){
+ const panel=jtrGeminiPanel.current;if(!panel)return;
+ for(let parent=panel.parentElement?.closest("details:not([open])");parent;parent=panel.parentElement?.closest("details:not([open])"))parent.open=true;
+ panel.open=true;panel.querySelector("summary")?.focus({preventScroll:true});panel.scrollIntoView({block:"start",behavior:"instant"});
+}
+function jtrGeminiPanelV1(){
+ const view=window.JTRTicketView;
+ if(nI||ek!=="idle"||!view?.geminiPrompt)return null;
+ return(0,l.jsxs)("details",{className:"jtr-ticket-gemini","data-ticket-gemini":"on",ref:jtrGeminiPanel,children:[
+  (0,l.jsx)("summary",{children:"車票讀唔到？用 Gemini"}),
+  (0,l.jsxs)("form",{onSubmit:jtrGeminiReviewV1,children:[
+   (0,l.jsx)("p",{children:"免費 Gemini 需登入，有用量限制。由你決定係咪喺 Gemini 將相片交畀 Google，本站唔會自動傳相。遮好姓名、訂位編號、付款資料同 QR／條碼先上傳。"}),
+   (0,l.jsx)("a",{className:"jtr-gemini-open","data-ticket-gemini-open":"on",href:"https://gemini.google.com/app?hl=zh-HK",target:"_blank",rel:"noopener noreferrer",onClick:event=>{
+    const guide=event.currentTarget.parentElement.querySelector("[data-ticket-gemini-manual]");
+    try{if(!navigator.clipboard?.writeText){guide.open=true;return}navigator.clipboard.writeText(view.geminiPrompt).catch(()=>{guide.open=true})}catch{guide.open=true}
+   },children:"複製指示並開 Gemini ↗"}),
+   (0,l.jsx)("p",{children:"去 Gemini 貼上指示，再附加已遮好資料嘅車票相。複製佢嘅文字回覆，返呢頁貼上。"}),
+   (0,l.jsxs)("details",{"data-ticket-gemini-manual":"on",children:[(0,l.jsx)("summary",{children:"未複製到？手動複製指示"}),(0,l.jsx)("textarea",{readOnly:true,value:view.geminiPrompt,"aria-label":"Gemini 讀票指示",rows:4})]}),
+   (0,l.jsx)("label",{htmlFor:"ticket-gemini-result",children:"貼上 Gemini 回覆"}),
+   (0,l.jsx)("textarea",{id:"ticket-gemini-result","data-ticket-gemini-result":"on",rows:4,maxLength:view.maxExternalLength,spellCheck:false,autoComplete:"off",autoCapitalize:"off",placeholder:"長按呢度貼上，唔使打日文"}),
+   jtrGeminiError&&(0,l.jsx)("p",{role:"alert","data-ticket-gemini-error":"on",children:jtrGeminiError}),
+   (0,l.jsx)("button",{type:"submit","data-ticket-gemini-review":"on",children:"核對車票資料"})
+  ]})]});
+}
+function jtrTicketReviewV1(){''')
+    one('(0,l.jsx)("h2",{children:v.title}),(0,l.jsx)("p",{className:"jtr-ticket-guidance",children:v.guidance}),', '(0,l.jsx)("h2",{children:v.title}),jtrTicketDraft.source==="gemini"&&(0,l.jsx)("p",{className:"jtr-ticket-caution","data-ticket-source":"gemini",children:"呢份文字由 Gemini 提供。請對返原票，核對車站同方向，先套用站名。"}),(0,l.jsx)("p",{className:"jtr-ticket-guidance",children:v.guidance}),')
+    one('children:"由相簿再揀"}),(0,l.jsx)("button",{type:"button",onClick:()=>{jtrDropTicketV1();nk(null)}', 'children:"由相簿再揀"}),jtrTicketDraft.source!=="gemini"&&(0,l.jsx)("button",{type:"button","data-ticket-gemini-retry":"on",onClick:jtrOpenGeminiPanelV1,children:"改用 Gemini"}),(0,l.jsx)("button",{type:"button",onClick:()=>{jtrDropTicketV1();nk(null)}')
+    one('children:"由相簿揀車票"})]}),nI&&', 'children:"由相簿揀車票"})]}),jtrGeminiPanelV1(),nI&&')
 if any(s.count(i)!=1 for i in anchors): raise SystemExit('Incomplete ticket-review patch, nothing written')
 subprocess.run(['node','--check'],input=s,text=True,check=True)
 if s!=path.read_text(): path.write_text(s)

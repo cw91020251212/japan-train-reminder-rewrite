@@ -1,6 +1,6 @@
 # 到站提醒｜原站更新與技術交接
 
-2026-12-09 · Manus AI。已核實的程式基線是 [`850ee38`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/850ee38c810301f0c6e775de9e684c817dae0d74)。[原 GitHub Pages](https://cw91020251212.github.io/japan-train-reminder-rewrite/) 的[發布紀錄 `48276356976`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48276356976)已成功。這次更新交接文件，沒有再改乘客介面或提醒程式。
+2026-12-10 · Manus AI · [原 GitHub Pages](https://cw91020251212.github.io/japan-train-reminder-rewrite/)。日本選單新增 Gemini 網頁讀票備援。入口誤觸的歷史發布紀錄為 [`48276356976`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48276356976)，對應 [`850ee38`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/850ee38c810301f0c6e775de9e684c817dae0d74)。
 
 ## 從原站接手
 
@@ -17,6 +17,8 @@
 **定位和手機返回（[`12520ae`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/12520ae)、[`1d952e6`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/1d952e6)）。** 原提醒器擁有定位監聽，預覽、返回、重新開圖及全螢幕不應新增或停止監聽。圖上藍針是實測，琥珀菱形是隧道／斷訊時的推算；缺乏行車依據時可保留灰色的上次位置。推算不能觸發正式提醒或當作已轉車。`original-history.js` 管日本的瀏覽器歷史層；`station-preview.js` 沿用它。香港同類操作由 `hk/panel-back.js` 管理。網站進入隱藏狀態會暫停原定位監聽，回到前景時依原模式恢復；不要把它當成持續背景定位。詳見[逐層返回](diagram-navigation.md)及[定位與隧道推算](journey-only-map.md#行車中藍針係手機定位琥珀菱形係推算)。
 
 **日文車票辨認（[`e179817`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/e179817)）。** 首頁用 PP-OCRv5，圖片在本機瀏覽器處理，模型由網站下載。首頁入口是主 bundle、`route-map/ticket-parser.js` 和 `ticket-review.js`；`route-map/photo-recognizer.js` 的 Tesseract 是另一個入口。只讀到兩個可信站名時，讓乘客揀正反方向；只印票價或讀不到落車站，可用地圖補站。核對前不交行程給規劃器，也不開定位。區域名不是單一車站，座席憑條或收據也不應當作乘車路線或驗票結果。[OCR 專項交接](ticket-ocr-handoff.md)保留逐圖結果、修補位置和樣票限制；該批瀏覽器結果屬 OCR 版本，不是本次入口修正重跑全部票樣的紀錄。
+
+**Gemini 網頁備援（2026-12-10）。** 日本首頁的「車票讀唔到？用 Gemini」開 Google 官方網頁。乘客自行附加已遮資料的圖片，把文字回覆貼回本站。本站不代傳相片、不使用 API 金鑰、不把貼回內容寫入持久儲存。文字由原有 parser 核對，乘客確認方向及站名後仍要選定實際路線。保留本機 OCR、地圖及香港版。兩個 Google 服務的地區、免費限制與私隱條款不同；來源、修補位置和測試方法見 [Gemini 備援交接](ticket-ocr-handoff.md#本機讀唔到用免費-gemini-網頁版)。
 
 ## 已重現問題與下一手優先事項
 

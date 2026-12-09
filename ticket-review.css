@@ -1,4 +1,4 @@
-/* Ticket review is only shown after local OCR; the map remains the default. */
+/* Ticket review and optional external OCR handoff. */
 .app .jtr-ticket-review{margin:.5rem .65rem 1rem;padding:.8rem;border:2px solid #12665c;border-radius:14px;background:white;color:#162d42;scroll-margin-top:4rem;overflow-wrap:anywhere}
 .jtr-ticket-review h2{font-size:1.35rem;line-height:1.35;margin:0 0 .5rem}
 .jtr-ticket-review p{margin:.4rem 0 .6rem;line-height:1.5}
@@ -10,3 +10,13 @@
 .station-map-heading .jtr-picker-ticket{margin-inline-start:auto;flex:none;font-weight:700}.station-map-heading:has(.jtr-picker-ticket){gap:.3rem}.station-map-heading:has(.jtr-picker-ticket) h2{min-width:0}
 .app .home-actions:has([data-ticket-camera]){display:flex;flex-wrap:wrap;gap:.35rem}.app .home-actions:has([data-ticket-camera]) button{flex:1 1 6em;min-width:0;white-space:normal;min-height:48px}
 .jtr-ticket-directions{display:grid;gap:.4rem;margin:.6rem 0}.jtr-ticket-directions button{font:inherit;min-height:48px;border:2px solid #076655;border-radius:9px;background:#e1f4ed;color:#123e35;font-weight:750;padding:.5rem}
+.app .jtr-ticket-gemini{margin:.6rem 0 0;border:1px solid #95add2;border-radius:12px;background:#f1f6ff;color:#163351;scroll-margin-top:4.2rem;overflow-wrap:anywhere}
+.jtr-ticket-gemini>summary{padding:.55rem .7rem;min-height:48px;font-weight:750;line-height:1.45;cursor:pointer}
+.jtr-ticket-gemini form{padding:0 .7rem .75rem}
+.jtr-ticket-gemini form>p{margin:.3rem 0 .65rem;line-height:1.45;color:inherit}
+.jtr-ticket-gemini form>label{display:block;margin:.65rem 0 .3rem;font-weight:700}
+.jtr-ticket-gemini textarea{display:block;width:100%;resize:vertical;min-height:5rem;padding:.5rem;font:inherit;color:#162d42;border:1px solid #657c95;border-radius:8px;background:#fff}
+.jtr-ticket-gemini .jtr-gemini-open,.jtr-ticket-gemini button[type=submit]{display:block;min-height:48px;width:100%;padding:.55rem .6rem;border-radius:8px;text-align:center;font:inherit;font-weight:750}
+.jtr-ticket-gemini .jtr-gemini-open{background:#1c477e;color:white;text-decoration:underline}
+.jtr-ticket-gemini button[type=submit]{margin-top:.55rem;background:#086556;color:#fff;border:1px solid #064e45}
+.jtr-ticket-gemini form>details{margin:.5rem 0}.jtr-ticket-gemini form>details summary{min-height:44px;padding:.45rem 0;cursor:pointer}
