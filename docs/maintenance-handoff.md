@@ -2,6 +2,8 @@
 
 2026-12-10 · Manus AI · [原 GitHub Pages](https://cw91020251212.github.io/japan-train-reminder-rewrite/)。日本選單新增 Gemini 網頁讀票備援。入口誤觸的歷史發布紀錄為 [`48276356976`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48276356976)，對應 [`850ee38`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/850ee38c810301f0c6e775de9e684c817dae0d74)。
 
+Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/c03558142657d05fcb065cf27f7af1d418b7fe23) 的 [Pages 發布 `48359291210`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48359291210) 已成功。[正式站讀票驗收](ticket-ocr-handoff.md#gemini-備援點樣驗)分開記錄了貼回合成文字與本機實際讀圖；兩者都沒有使用乘客實票或登入 Gemini。
+
 ## 從原站接手
 
 倉庫是 `cw91020251212/japan-train-reminder-rewrite`，GitHub Pages 仍由 `main` 根目錄 `/` 發布。保留原網址 `/japan-train-reminder-rewrite/` 和 `.nojekyll`。[已移除的獨立 Railmate](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/9787d5071c90c1080ab09f148f2d540c70840c24) 不是維護入口，不要重新上架或將原網址導向它。香港版繼續由 `hk/` 提供；其 [Service Worker](../hk/sw.js) 在香港子路徑註冊，不是日本主頁的離線快取。[1]

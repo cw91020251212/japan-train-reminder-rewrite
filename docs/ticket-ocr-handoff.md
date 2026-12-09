@@ -56,6 +56,10 @@ Google AI Studio／Gemini Developer API 係另一項服務。2026-12-10 查核�
 
 本輪喺舊正式站使用 `normal` 同 `low-contrast` 兩張合成票，裝置內辨認完成後皆可核對成「東京 → 横浜」。呢個結果唔足以定位乘客多次讀唔到嘅原因。用 `BASE=<網站網址> OUT=<新結果目錄> python3 tools/ticket-gemini.browser.py` 重跑備援測試。測試以合成文字代替 Gemini 回覆，驗證實際網站貼回、方向選擇、地圖同返回，並記錄有冇上載請求或 GPS 呼叫；唔計作 Google 讀相、實體手機或辨認率測試。
 
+Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/c03558142657d05fcb065cf27f7af1d418b7fe23) 已由 [GitHub Pages 發布 `48359291210`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48359291210)。正式站讀回首頁同四份相關資產，逐位元同提交相同。正式站 7 個備援情境通過，涵蓋特大字／橫向、複製失敗提示、正反方向、選線、入場券、地圖返回及由本機核對改用 Gemini。冇觀察到票面上載請求或 GPS 呼叫。連結測試攔截咗去 Google 嘅導覽，冇登入或上傳相片，亦冇量度 Gemini 嘅讀票準確度。
+
+正式站另重跑 3 個裝置內讀票情境：正常同淡色合成票讀到兩站；壞圖顯示備援提示。日本入口防誤觸 8 組全部通過。本地 152 項 Node 測試通過，中央線 9 份產生檔同原本相同。
+
 ## 由邊度跟進
 
 原版係已編譯嘅靜態網站。主頁上傳入口仍喺 `_next/static/chunks/app/page-26001aa893165ba5-lite-map-v1.js`，主辨認 worker 係 `939.c9a841142fc53931.js`。唔好淨係改 `route-map/photo-recognizer.js`：嗰個係另一個線路圖搜尋入口，用嘅係 Tesseract。
