@@ -10,7 +10,7 @@
   const compact = (value) => text(value).normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]+/gu, '');
   const normalizeStation = (value) => compact(value).replace(/(?:駅|ステーション)$/u, '').toLowerCase();
   const labels = {
-    departure: /^(?:乗車駅|乗車地|出発駅|発駅|出発地|DEPARTURESTATION|DEPARTURE|FROM)[:=]?/iu,
+    departure: /^(?:乗車駅|乗車地|出発駅|発駅|出発地|上車駅|DEPARTURESTATION|DEPARTURE|FROM)[:=]?/iu,
     arrival: /^(?:到着駅|下車駅|降車駅|着駅|到着地|目的地|ARRIVALSTATION|ARRIVAL|TO)[:=]?/iu,
   };
   const metadata = /^(?:経由|路線|経路|発行(?:箇所|駅|日|年月日)?|発売(?:箇所|駅|日)?|発券(?:箇所|駅|日)?|購入(?:駅|日)?|取扱(?:箇所|駅)?|領収|運賃|料金|合計|残額|チャージ|入金|利用履歴|ISSUED|ISSUE|VIA|ROUTE|FARE|TOTAL|BALANCE)/iu;
@@ -18,6 +18,37 @@
   const bidirectional = /(?:<->|↔|⇔|〜|~)/u;
   const zone = /(?:都区内|市内|山手線内)/u;
   const unique = (values, key = (v) => compact(v)) => [...new Map(values.map((v) => [key(v), v])).values()];
+
+  const yenNumber = '(?:[1-9]\\d{0,4}|[1-9]\\d?,\\d{3})';
+  const markedYen = `(?:¥${yenNumber}円?|${yenNumber}円)`;
+  const amountLine = new RegExp(`^(?:普通乗車券|片道乗車券|乗車券)?(?:大人|おとな|成人|ADULT|小児|こども|子供|小人|CHILD|[大小](?=¥|\\d))?(?:普通運賃|運賃(?:額)?|券面額|金額|FARE)?[:=]?(${markedYen})(?:区間|均一|[-‐]?)$`, 'iu');
+  const amountOrigin = new RegExp(`^(.+?)(?:(?:から|発|→|->)(${markedYen})(?:区間)?|(${markedYen})区間)$`, 'u');
+  const nonFareAmount = /^(?:釣[銭り]|お釣り|おつり|預り|お預かり|預かり|お支払い|支払額|現金|合計|残額|チャージ|入金|デポジット|発行手数料|発売額|発券額|CHANGE|CASH|TENDERED|TOTAL|BALANCE)/iu;
+  const specialFare = /割引|乗継|乗り継ぎ|連絡乗車券|企画|往復|回数|団体|無料|障害|乗継割引|補助|FREERIDE|DISCOUNT/u;
+  const operators = /JR東日本|東日本旅客鉄道|JR東海|JR西日本|JR九州|近畿日本鉄道|近鉄|京浜急行電鉄|京急|越前鉄道|東京地下鉄|東京メトロ|大阪市高速電気軌道|大阪メトロ|OsakaMetro|ゆりかもめ|Yurikamome|南海|西武|京成(?:電鉄)?|都営地下鉄|北大阪急行|阪急|阪神|東急|小田急|相鉄|つくばエクスプレス|横浜市営地下鉄/giu;
+  function fareDate(lines, reservation) {
+    const candidates = reservation.travelDate ? [reservation.travelDate] : lines.filter((s) => /^(?:購入|発売|発券|発行)(?:日付|日時|年月日|日)?[:=]?\d{4}/u.test(s));
+    const dates = unique(candidates.flatMap((s) => {
+      const m = s.match(/(\d{4})[.\/年-](\d{1,2})[.\/月-](\d{1,2})(?!\d)/u);
+      if (!m) return [];
+      const iso = `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+      return Number.isFinite(Date.parse(iso)) && new Date(iso).toISOString().slice(0,10) === iso ? [iso] : [];
+    }));
+    return dates.length === 1 ? dates[0] : null;
+  }
+  function fares(lines) {
+    const values = [], explicitlyPriced = [];
+    lines.forEach((line, i) => {
+      if (nonFareAmount.test(line) || nonFareAmount.test(lines[i - 1] || '') && !/\d/u.test(lines[i - 1])) return;
+      const origin = line.match(amountOrigin);
+      const match = line.match(amountLine)?.[1] || origin?.[2] || origin?.[3];
+      if (match) values.push(Number(match.replace(/[^\d]/g, '')));
+      // A second price may indicate a different passenger, product or fee. Do not pick one.
+      for (const m of line.matchAll(new RegExp(`(?<![\\d,])(${markedYen})(?![\\d,])`, 'gu'))) explicitlyPriced.push(Number(m[1].replace(/[^\d]/g, '')));
+    });
+    const distinct = [...new Set(explicitlyPriced)];
+    return { yen: distinct.length === 1 && values.includes(distinct[0]) ? distinct[0] : null, conflict: distinct.length > 1 && values.length > 0 };
+  }
 
   function stationRecords(options) {
     if (Array.isArray(options?.stations)) return options.stations;
@@ -61,7 +92,8 @@
     const guide = /EXご利用票|座席のご案内|座席案内|座席票|SEATINFORMATION/iu.test(joined);
     const confirmation = /予約[内內]容確認メール|予約確認(?:メール|画面)|予約[内內]容|予約詳細|RESERVATIONCONFIRMATION|BOOKINGCONFIRMATION/iu.test(joined);
     const qr = /QR(?:コード|-?TICKET)?|二次元バーコード|受取コード|引換券|利用開始前|利用中のチケット|このチケットの利用を開始|ACTIVATETICKETS/iu.test(joined);
-    const fare = /\d{1,5}円(?:区間|均一)|金額式|金額券/u.test(joined);
+    const noCheckout = !lines.some((s) => nonFareAmount.test(s));
+    const fare = /\d{1,5}円(?:区間|均一)|金額式|金額券/u.test(joined) || !base && noCheckout && lines.some((s) => amountLine.test(s) || amountOrigin.test(s));
     // Document-purpose markers override ride-ticket words inside details, history or emails.
     const kind = /乗車駅証明書/u.test(joined) ? 'boarding-proof' : /整理券/u.test(joined) ? 'numbered-boarding-slip' : /精算券/u.test(joined) ? 'fare-adjustment' : /入場券/u.test(joined) ? 'admission' : receipt ? (ic ? 'ic-receipt' : 'receipt') : /履歴|残額/u.test(joined) || ic && /チャージ|入金/u.test(joined) ? 'ic-receipt' : guide ? 'reservation-guide' : confirmation ? 'reservation-confirmation' : /定期券|通勤定期/u.test(joined) ? 'commuter-pass' : pass ? 'pass' : qr ? 'digital-reference' : combined ? 'combined' : supplement ? 'supplement' : fare ? 'fare-only' : base ? 'base-fare' : 'unknown';
     // Exempt only unambiguous policy wording; unexplained refund/cancellation text fails closed.
@@ -141,6 +173,13 @@
         consumed.add(i); labeled = true; break;
       }
       if (labeled) continue;
+      const fare = line.match(amountOrigin);
+      if (fare && !amountLine.test(line)) {
+        add(fare[1], 'departure', i, 'fare-origin'); consumed.add(i); continue;
+      }
+      if (/発$/u.test(line) && lines.some((s) => amountLine.test(s)) && matchStation(line.slice(0,-1), options).length) {
+        add(line.slice(0,-1), 'departure', i, 'station-role-suffix'); consumed.add(i); continue;
+      }
       const arrowMatch = line.match(arrow);
       if (arrowMatch) {
         const parts = line.split(arrow);
@@ -182,8 +221,6 @@
       if (nextTime && !excluded.has(i + 1) && matchStation(line, options).length) {
         add(line, nextTime[1] === '発' ? 'departure' : 'arrival', i, 'station-next-time'); consumed.add(i); consumed.add(i + 1); continue;
       }
-      const fare = line.match(/^(.+?)(?:から|→|->)?\d{1,5}円区間$/u);
-      if (fare) { add(fare[1], 'departure', i, 'fare-origin'); consumed.add(i); }
     }
     const endpointCandidates = unique(endpoints, (e) => `${e.role}:${normalizeStation(e.normalizedText)}`);
     const departures = endpointCandidates.filter((e) => e.role === 'departure');
@@ -272,11 +309,20 @@
       }
     }
     const fareZoneText = unique(lines.flatMap((line) => line.match(/\d{1,5}円区間/gu) || []));
+    const money = ['base-fare','fare-only'].includes(classification.kind) ? fares(lines) : { yen: null, conflict: false };
+    if (money.conflict) warnings.push('conflicting-fares');
+    const adult = lines.some((s) => /大人|おとな|成人|ADULT|^大(?=¥|\d)/iu.test(s));
+    const child = lines.some((s) => /小児|こども|子供|小人|CHILD|^小(?=¥|\d)/iu.test(s));
+    const passenger = adult === child ? null : adult ? 'adult' : 'child';
+    const fareOperators = unique([...lines.join('\n').matchAll(operators)].map((m) => m[0]), (s) => s.toLowerCase());
+    const fareUse = money.yen && !classification.sample && !classification.refund && !classification.mixed && !classification.open && !conflicting && !warnings.includes('direction-not-printed') && !(adult && child) && !specialFare.test(lines.join('\n')) && !zone.test(lines.join('\n')) && !lines.some((s) => nonFareAmount.test(s)) && !uniqueReservation.trainName && !arrivals.length && !segments.length && !directionChoices.length
+      ? 'amount' : null;
     const result = { schemaVersion: 1, rawText: raw, normalizedText: lines.join('\n'), ticketKind: classification.kind,
       printedSegments: segments, endpointCandidates, stationCandidates, directionChoices, reservation: uniqueReservation,
       direction: segments.length === 1 && !blocked ? segments[0].direction : 'unspecified',
       warnings: unique(warnings), requiresConfirmation: true, blocked, query,
       fareZoneText: fareZoneText.length === 1 ? fareZoneText[0] : null,
+      fareYen: money.yen, fareUse, farePassenger: passenger, fareOperators, fareDate: money.yen ? fareDate(lines, uniqueReservation) : null,
       primaryEvidence,
       routeHints: lines.filter((line) => /^(?:経由|路線|経路|ROUTE|VIA)[:=]?/iu.test(line)),
       // Route text is retained but never interpreted as a separate travel endpoint.
@@ -289,7 +335,7 @@
     const lines = result.normalizedText.split('\n');
     const c = classify(lines); const raw = result.normalizedText;
     // Never infer an operator from a station catalog, a train name or a generic ticket term.
-    const operator = raw.match(/JR東日本|JR東海|JR西日本|JR九州|近畿日本鉄道|近鉄|京急|越前鉄道|東京メトロ|南海|西武|京成(?:電鉄)?/u)?.[0] || null;
+    const operator = result.fareOperators?.[0] || null;
     const jr = ['JR東日本', 'JR東海'].includes(operator);
     const rules = [];
     const addRule = (id, condition) => { if (condition) rules.push(id); };
@@ -389,7 +435,7 @@
       ...Object.fromEntries(['trainName', 'departureTime', 'arrivalTime', 'travelDate'].map((key) => [key, result.reservation[key]])),
       routeHint: result.routeHints.length === 1 ? result.routeHints[0] : null,
       ticketKind: result.ticketKind === 'fare-only' ? 'fare-zone' : arrival ? 'destination' : 'unknown',
-      fareZoneText: result.fareZoneText, rawText: result.rawText, requiresRouteVerification: result.primaryEvidence.requiresRouteVerification,
+      fareZoneText: result.fareZoneText, fareYen: result.fareYen, rawText: result.rawText, requiresRouteVerification: result.primaryEvidence.requiresRouteVerification,
       requiresConfirmation: true, ticketDetails: result, warnings: result.warnings };
   }
   return { normalizeStation, matchStation, parse, rankRoutes, toLegacyMatch, toInterpretation };

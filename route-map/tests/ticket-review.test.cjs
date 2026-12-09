@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const api=require('../ticket-parser.js'),{describe,readGeminiText,maxExternalLength,geminiPrompt}=require('../../ticket-review.js');
+const api=require('../ticket-parser.js'),{describe,readGeminiText,maxExternalLength,maxExternalLines,geminiPrompt}=require('../../ticket-review.js');
 const stations=['東京','大阪','横浜','京都'].map(name=>({name}));
 const view=raw=>{const parsed=api.parse(raw,{stations});return describe(parsed,api.toLegacyMatch(parsed))};
 test('明示站名可核對，掉失方向唔會擺站名入有方向欄',()=>{assert.deepEqual(view('乗車券\n東京発 横浜着').rows.slice(0,2),[['上車站','東京'],['落車站','横浜']]);assert.equal(view('乗車券\n東京 横浜').rows.length,0)});
@@ -14,7 +14,7 @@ test('兩站之間有一個錯讀字元、或票名同站名黐行：只可兩�
 test('Gemini 只取有限長度的純文字或整段純文字標記',()=>{
  const raw='乗車券\n東京 → 横浜',crlf=raw.replace('\n','\r\n');
  for(const [input,want] of [[` ${raw} `,raw],[`\x60\x60\x60text\r\n${crlf}\r\n\x60\x60\x60`,crlf],[`\x60\x60\x60\n${raw}\n\x60\x60\x60`,raw]])assert.equal(readGeminiText(input),want);
- for(const input of [null,{},'', '  ', '車'.repeat(maxExternalLength+1), '駅\n'.repeat(101), '<b>乗車券</b>\n東京 → 横浜','{"arrivalStation":"横浜"}', '["東京","横浜"]', '\u202e東京', '\u0000東京',`\x60\x60\x60js\n${raw}\n\x60\x60\x60`])assert.equal(readGeminiText(input),'',String(input).slice(0,30));
+ for(const input of [null,{},'', '  ', '車'.repeat(maxExternalLength+1), '駅\n'.repeat(maxExternalLines+1), '<b>乗車券</b>\n東京 → 横浜','{"arrivalStation":"横浜"}', '["東京","横浜"]', '\u202e東京', '\u0000東京',`\x60\x60\x60js\n${raw}\n\x60\x60\x60`])assert.equal(readGeminiText(input),'',String(input).slice(0,30));
  assert.match(geminiPrompt,/不要新增照片上沒有的/);
  assert.match(geminiPrompt,/不要抄錄姓名/);
 });

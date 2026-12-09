@@ -134,7 +134,7 @@ test('patch is idempotent, fails closed and leaves tracker and alert function by
     const path=join(dir,'bundle.js');writeFileSync(path,base);
     // Each release layers on the previous one. Rebuild the whole shipped host
     // without weakening either the earlier feed bridge or its idempotence check.
-    const patches=['patch_live_location.py','patch_map_quick_access.py','patch_jp_map_bookmark.py','patch_simple_journey.py','patch_ticket_review.py'];
+    const patches=['patch_live_location.py','patch_map_quick_access.py','patch_jp_map_bookmark.py','patch_simple_journey.py','patch_ticket_review.py','patch_ticket_fare.py'];
     for(const patch of patches){
       execFileSync('python3',[`tools/${patch}`,path],{cwd});const once=readFileSync(path,'utf8');
       execFileSync('python3',[`tools/${patch}`,path],{cwd});assert.equal(readFileSync(path,'utf8'),once);
