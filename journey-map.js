@@ -26,7 +26,7 @@
   const key = j => JSON.stringify([j.key,j.legs.map(l=>[l.pathId,l.stops.map(s=>s.id)]),j.stops.map(s=>s.id)]);
   function mount(map, view, j, select, loadJSON) {
     const L = window.L, stops=j.stops, legs=j.legs, inks=legColors(legs);
-    let active=j.index, disposed=false, mode='overview', baseError=false, loaded=false, revision=0, guideCount=0, overallCoords=[];
+    let live=null,active=j.index, disposed=false, mode='overview', baseError=false, loaded=false, revision=0, guideCount=0, overallCoords=[];
     const stopMarkers=[], boundsPoints=stops.filter(coord).map(ll), status=view.querySelector('.station-preview-status');
     const boundsStopCount=boundsPoints.length;
     legs.forEach(l=>l.stops.filter(coord).forEach(s=>boundsPoints.push(ll(s))));
@@ -40,11 +40,11 @@
     function info() {
       if(disposed)return;
       const missing=stops.filter(s=>!coord(s)).length;
-      status.textContent=[!loaded?'正在讀取本程路段…':guideCount?'彩色實線係已核對鐵路線形；未有線形嘅站距用點線示意，唔代表實際路軌。':'彩色實線只畫呢程實際乘搭嘅路段。',missing?`有 ${missing} 個站未有座標，保留喺站序內。`:'',baseError?'底圖暫時未能載入；本程車站仍按座標顯示。':'','地圖標記唔代表你目前嘅位置。'].filter(Boolean).join(' ');
+      status.textContent=[!loaded?'正在讀取本程路段…':guideCount?'彩色實線係已核對鐵路線形；未有線形嘅站距用點線示意，唔代表實際路軌。':'彩色實線只畫呢程實際乘搭嘅路段。',missing?`有 ${missing} 個站未有座標，保留喺站序內。`:'',baseError?'底圖暫時未能載入；本程車站仍按座標顯示。':'','紅圈係你揀嚟睇嘅站，唔係定位標記。'].filter(Boolean).join(' ');
     }
     function markMode(next){mode=next;view.dataset.journeyMap=next;view.querySelector('[data-journey-map-fit]').setAttribute('aria-pressed',String(next==='overview'));view.querySelector('[data-station-preview-center]').setAttribute('aria-pressed',String(next==='station'));}
-    function fit(){if(disposed||!boundsPoints.length)return;markMode('overview');map.invalidateSize({pan:false}); const points=boundsPoints.concat(overallCoords);map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[27,37],paddingBottomRight:[29,57+(nameShelf||0)],maxZoom:15,animate:false});}
-    function detail(){const p=stops[active];if(!coord(p)||disposed)return;markMode('station');map.setView(ll(p),Math.max(15,map.getZoom()||0),{animate:false});}
+    function fit(){if(disposed||!boundsPoints.length)return;live?.stopFollowing();markMode('overview');map.invalidateSize({pan:false}); const points=boundsPoints.concat(overallCoords);map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[27,37],paddingBottomRight:[29,57+(nameShelf||0)],maxZoom:15,animate:false});}
+    function detail(){const p=stops[active];if(!coord(p)||disposed)return;live?.stopFollowing();markMode('station');map.setView(ll(p),Math.max(15,map.getZoom()||0),{animate:false});}
     const legend=view.querySelector('.journey-map-legend'), list=view.querySelector('.journey-map-stop-list'); legend.replaceChildren();list.replaceChildren();
     const custom=legs.length===1 && legs[0].stops.length>stops.length;
     view.querySelector('.journey-map-count').textContent=`${custom?'自訂站序':'全程'} ${stops.length} 站（中途 ${stops.length-2} 站） · ${legs.length===1?'直達':`${legs.length} 段車程`}${custom?`。本段原有 ${legs[0].stops.length} 個站，地圖只圈出你揀嘅站。`:''}`;
@@ -75,6 +75,7 @@
       overlay.style.transform='';positionAtDraw=map.layerPointToContainerPoint(L.point(0,0));
       const root=boxRoot.getBoundingClientRect(), insetX=boxRoot.clientLeft,insetY=boxRoot.clientTop;
       const controlRects=[...boxRoot.querySelectorAll('.leaflet-control')].map(el=>{const b=el.getBoundingClientRect();return {x:b.left-root.left-insetX-2,y:b.top-root.top-insetY-2,w:b.width+4,h:b.height+4};});
+      const pin=live?.obstacle();if(pin)controlRects.push(pin);
       const items=[];const refs=[];
       for(const e of names){
         const s=stops[e.i],p=coord(s)?map.latLngToContainerPoint(ll(s)):null, visible=!!p&&p.x>=0&&p.x<=width&&p.y>=0&&p.y<=height;
@@ -146,6 +147,7 @@
     }
     for(let i=1;i<legs.length;i++)addWalk(legs[i-1].stops.at(-1),legs[i].stops[0]);
     const startMove=()=>{revision++;};map.on('dragstart zoomstart',startMove);
+    live=window.JTRLiveView?.mount(map,view,j,schedule,next=>{if(next==='follow'||mode==='follow')markMode(next);});
     fit();update(active);
     info();
     if(window.JTRJourneyBasemap){try{window.JTRJourneyBasemap.add(map,{onError:()=>{baseError=true;view.dataset.basemap='offline';info()},onReady:()=>{baseError=false;view.dataset.basemap='ready';updateLabels();info()}});}catch(_){baseError=true;info()}}else{baseError=true;info()}
@@ -159,10 +161,10 @@
         L.polyline(pts,{...opt('journeyRailPane'),interactive:false,color:'#fff',weight:isGuide?4.5:8,opacity:.94,smoothFactor:.4}).addTo(traces);
         const path=L.polyline(pts,{...opt('journeyRailPane'),interactive:false,className:'journey-map-track',color:inks[i],weight:isGuide?3:4.6,opacity:1,dashArray:isGuide?'4 6':undefined,lineCap:'round',lineJoin:'round',smoothFactor:.4}).addTo(traces);
         path.getElement().dataset.leg=i;path.getElement().dataset.kind=isGuide?'guide':'track';
-      }));overallCoords=geography;loaded=true; keyEl.hidden=false;keyEl.textContent=(guideCount?'點線：站與站之間嘅示意連線；唔係實際路軌。 ':'')+(sources.size?'鐵路線形：'+[...sources].join('；'):'');if(!keyEl.textContent)keyEl.hidden=true;view.dataset.journeyDrawn='yes'; if(geography.length&&mode==='overview'&&revision===checkpoint)fit();updateLabels();info();
+      }));live?.geometry(results);overallCoords=geography;loaded=true; keyEl.hidden=false;keyEl.textContent=(guideCount?'點線：站與站之間嘅示意連線；唔係實際路軌。 ':'')+(sources.size?'鐵路線形：'+[...sources].join('；'):'');if(!keyEl.textContent)keyEl.hidden=true;view.dataset.journeyDrawn='yes'; if(geography.length&&mode==='overview'&&revision===checkpoint)fit();updateLabels();info();
     }).catch(()=>{if(!disposed){loaded=true;view.dataset.journeyDrawn='partial';status.textContent='未能載入路段；圓圈仍按行程座標顯示。'}});
     const sizeObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(disposed)return;const old=map.getSize();map.invalidateSize({pan:false});if(mode==='overview'&&!old.equals(map.getSize()))fit();}):null;sizeObserver?.observe(map.getContainer());
-    return {key:key(j),select:update,fit,detail,destroy(){disposed=true;sizeObserver?.disconnect();map.off('dragstart zoomstart',startMove);map.off('move',followPan);map.off('moveend resize',schedule);map.off('zoomstart',onZoomStart);map.off('zoomend',onZoomEnd);cancelAnimationFrame(frame);controlObserver?.disconnect();overlay.remove();boxRoot.style.removeProperty('--journey-label-height');delete view.dataset.journeyLabelCount;view.removeAttribute('data-long-journey-map');}};
+    return {key:key(j),select:update,fit,detail,destroy(){disposed=true;live?.destroy();sizeObserver?.disconnect();map.off('dragstart zoomstart',startMove);map.off('move',followPan);map.off('moveend resize',schedule);map.off('zoomstart',onZoomStart);map.off('zoomend',onZoomEnd);cancelAnimationFrame(frame);controlObserver?.disconnect();overlay.remove();boxRoot.style.removeProperty('--journey-label-height');delete view.dataset.journeyLabelCount;view.removeAttribute('data-long-journey-map');}};
   }
   window.JTRJourneyMap=Object.freeze({mount,acceptable,key});
 })();

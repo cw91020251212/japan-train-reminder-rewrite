@@ -1,0 +1,33 @@
+/* A pin's tip, not the upper circle, is the exact coordinate. Station rings
+   below it retain their original keyboard and touch targets. */
+.journey-live-summary {order:0;flex:none;display:grid;gap:2px;margin:1px 0 2px;padding:7px 11px;border-left:4px solid #0e58a6;border-radius:3px 8px 8px 3px;color:#132f4c;background:#edf5ff;}
+.journey-live-summary [data-live-title] {font:800 clamp(19px,1.08rem,27px)/1.32 system-ui,sans-serif;overflow-wrap:anywhere;}
+.journey-live-summary [data-live-note],.journey-live-kicker {font:650 clamp(14px,.82rem,21px)/1.35 system-ui,sans-serif;}
+.journey-live-kicker {display:flex;align-items:center;gap:6px;color:#194f88;}
+.journey-live-kicker i {width:11px;height:11px;flex:none;box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:#0968cb;box-shadow:0 0 0 1px #15518c;}
+.journey-live-summary[data-state=estimated] {background:#fff5dc;border-left-color:#915400;color:#603600;}
+.journey-live-summary[data-state=estimated] .journey-live-kicker {color:#6e4200;}
+.journey-live-summary[data-state=estimated] i {background:#fff6df;border:2px dashed #855000;box-shadow:none;border-radius:2px;transform:rotate(45deg);}
+.journey-live-summary:is([data-state=waiting],[data-state=weak],[data-state=stale],[data-state=denied],[data-state=error]) {background:#f2f5f7;border-color:#738491;color:#344b58;}
+.journey-live-summary:is([data-state=waiting],[data-state=weak],[data-state=stale],[data-state=denied],[data-state=error]) i {background:#fff;border:1px solid #627583;box-shadow:none;}
+.journey-live-summary[data-state=idle] {order:3;padding:6px 8px;background:#f5f7f8;border-color:#aab8bf;}
+.journey-live-summary[data-state=idle] .journey-live-kicker {display:none;}
+.journey-live-summary[data-state=idle] [data-live-title] {font-size:.89rem;font-weight:600;color:#415665;}
+.journey-position-icon {background:transparent;border:0;pointer-events:none!important;}
+.journey-position-icon::before {content:'';position:absolute;left:11px;top:17px;width:3px;height:11px;background:#104481;box-shadow:0 0 0 1px #fff;}
+.journey-position-icon span {position:absolute;top:1px;left:2px;display:grid;place-items:center;width:20px;height:20px;box-sizing:border-box;background:#0964c2;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #134d89,0 2px 5px #17385c54;}
+.journey-position-icon span::after {content:'';width:5px;height:5px;border-radius:50%;background:#fff;}
+.journey-gps-estimate::before {background:#845000;}
+.journey-gps-estimate span {top:3px;left:4px;width:16px;height:16px;border:2px dashed #754200;border-radius:2px;box-shadow:0 0 0 2px white;background:#ffda85;transform:rotate(45deg);}
+.journey-gps-estimate span::after {background:#754200;width:4px;height:4px;}
+.journey-map-stop.is-gps-near {stroke:#0c60b4;stroke-width:4px;}
+.station-preview-dialog .journey-name-card.is-gps-near {background:#e1f0ff;border-color:#1265ac;box-shadow:inset 0 -2px #1265ac;}
+.station-preview-dialog[data-has-journey] .station-preview-heading h2::before {content:'查看：';font-size:.71em;font-weight:650;color:#516776;}
+.station-preview-dialog .journey-map-controls [data-journey-follow] {color:#124c87;background:#edf5ff;border-color:#91b4d7;}
+.station-preview-dialog .journey-map-controls [data-journey-follow][aria-pressed=true] {background:#164e85;color:white;}
+
+.journey-gps-lastknown::before {background:#5b6772;}
+.journey-gps-lastknown span {background:white;border:3px solid #586776;box-shadow:0 0 0 2px white;}
+.journey-gps-lastknown span::after {display:none;}
+.journey-live-summary[data-state=lastknown] {background:#f2f5f7;border-color:#738491;color:#344b58;}
+.journey-live-summary[data-state=lastknown] i {background:white;border:2px solid #617282;box-shadow:none;}

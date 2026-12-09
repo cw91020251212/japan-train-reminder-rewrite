@@ -165,6 +165,8 @@
       function warn(e,code) {
         layer.status='fallback';
         // Error callbacks are notices, not fatal: real tiles already loaded remain visible.
+        // AbortError can be a DOMException with a read-only numeric .code.
+        e=new Error(e&&e.message||'Geographic source unavailable',{cause:e});
         e.code=code;e.mode='fallback';e.scope='neutral grid only where geographic tiles are unavailable';
         e.notice='Geographic background unavailable in some areas; the neutral grid is not a real map. Journey overlays remain available.';
         if(Date.now()-lastError>15000){lastError=Date.now();if(opts.onError)opts.onError(e);layer.fire('basemaperror',{error:e});}
