@@ -1,0 +1,1301 @@
+{
+  "rulebook_id": "railmate.japanese-ticket-reference",
+  "version": "1.0.0",
+  "as_of": "2026-12-09",
+  "language": "zh-Hant-HK",
+  "purpose": "乘客核對及開發者 OCR 研究參考；唔係已部署解譯器規格或可直接執行嘅判票程式。",
+  "provenance": {
+    "basis": "按票證家族核對營運商官方資料；樣票、產品條款同介面文字分開標示。",
+    "verification_as_of": "2026-12-09",
+    "coverage": "12 個指定票券家族，範圍以各家族所列營運商及產品為限。",
+    "not_claimed": [
+      "已調查所有日本車票",
+      "每條規則已自動實作",
+      "OCR 可判定真偽或法律有效性",
+      "本格式係現有 app schema 或 API"
+    ],
+    "source_evidence_policy": "source evidence 係專家提供嘅核對摘要；日文用語、圖旁解說、介面文字及實際樣票印字按每條規則分開。"
+  },
+  "implementation_boundary": {
+    "status": "research_reference_only",
+    "machine_executable": false,
+    "mapping": "呢份 JSON 係官方來源同票務規則索引，唔直接執行；執行中解析及保守判定見 route-map/ticket-parser.js，結構見 data/ticket-interpretation.schema.json。",
+    "rule_id_policy": "family_id 保持穩定；rule_id 用家族 ID 加兩位序號。後續版本新增規則應新增 ID，唔重用已刪除 ID。"
+  },
+  "common_field_glossary": [
+    {
+      "field": "family_id",
+      "type": "string|null",
+      "meaning": "研究家族 ID；未能分類可留 null。",
+      "role": "classification"
+    },
+    {
+      "field": "document_id",
+      "type": "local string",
+      "meaning": "由應用程式自行分配嘅本地文件 ID，唔係官方票號。",
+      "role": "document"
+    },
+    {
+      "field": "document_kind",
+      "type": "string|null",
+      "meaning": "文件用途：ticket、pass、seat_information、reservation_confirmation、receipt、usage_history、entry_ticket、fare_adjustment、boarding_proof、digital_ticket_screen 或 unknown。建議分類值，唔係官方通用票種表。",
+      "role": "document"
+    },
+    {
+      "field": "medium",
+      "type": "string|null",
+      "meaning": "實際介質，例如 paper、ic_card、mobile_live_screen、email、pdf、screenshot；介質唔直接決定可乘車。",
+      "role": "document"
+    },
+    {
+      "field": "raw_text",
+      "type": "string",
+      "meaning": "保留原 OCR 字串，包括方向符號、限制及讀唔清嘅部分。",
+      "role": "evidence"
+    },
+    {
+      "field": "evidence",
+      "type": "array",
+      "meaning": "欄位對應嘅原文、來源文件、可用位置及讀取狀態；唔要求固定座標。",
+      "role": "evidence"
+    },
+    {
+      "field": "entitlements",
+      "type": "array",
+      "meaning": "文件所描述或指向嘅權益，分開基本車費、特急附加費、座位、周遊區域、定期區間及入場等；實際是否已取得／仍有效須另確認。",
+      "role": "entitlement"
+    },
+    {
+      "field": "entitlement_document_links",
+      "type": "array",
+      "meaning": "文件同權益嘅關係，例如載有票券、只作預訂資料或收據。兩張文件可配合同一行程；一張合票可載多項權益。",
+      "role": "relationship"
+    },
+    {
+      "field": "operator",
+      "type": "string|null",
+      "meaning": "實際可讀營運商；跨公司適用要另按商品來源確認。",
+      "role": "scope"
+    },
+    {
+      "field": "product_name",
+      "type": "string|null",
+      "meaning": "保留完整產品名；唔由『パス』『えきねっと』或 QR 圖自行推定產品範圍。",
+      "role": "scope"
+    },
+    {
+      "field": "travel_area",
+      "type": "object|null",
+      "meaning": "區域端點或任搭範圍，記錄區域名稱、官方範圍來源及所屬權益。市內端點唔當成唯一車站。",
+      "role": "area"
+    },
+    {
+      "field": "segments",
+      "type": "array",
+      "meaning": "每段權益各自記錄 from、to、route_raw 及方向。基本車費區間、特急區間、指定班次區間同實際旅程可以唔同。",
+      "role": "segment"
+    },
+    {
+      "field": "journey",
+      "type": "object|null",
+      "meaning": "乘客今次打算上落車站同方向；同文件所列區間分開，尤其定期券。",
+      "role": "passenger_input"
+    },
+    {
+      "field": "dates",
+      "type": "object|null",
+      "meaning": "分開發售日、使用日、有效期起訖、有效日數及履歷處理日；只記可讀內容，唔混用。",
+      "role": "time"
+    },
+    {
+      "field": "times",
+      "type": "object|null",
+      "meaning": "可選發車、到達或發售時刻；冇印就留未知。",
+      "role": "time"
+    },
+    {
+      "field": "train",
+      "type": "string|null",
+      "meaning": "可選列車名或班次；唔由有效日期補出指定列車。",
+      "role": "reservation"
+    },
+    {
+      "field": "car",
+      "type": "string|null",
+      "meaning": "可選車廂；唔單憑車廂號推定 Green Car。",
+      "role": "reservation"
+    },
+    {
+      "field": "seat",
+      "type": "string|null",
+      "meaning": "可選座位；冇座位號唔自動判成自由席。",
+      "role": "reservation"
+    },
+    {
+      "field": "service_class",
+      "type": "string|null",
+      "meaning": "普通車、Green、自由席、指定席、座席未指定等須按實際用語同產品核對。",
+      "role": "reservation"
+    },
+    {
+      "field": "amounts",
+      "type": "array",
+      "meaning": "逐項記錄金額及用途：票價、附加費、補費、充值、餘額、交易款項或 unknown；餘額唔當車資。",
+      "role": "money"
+    },
+    {
+      "field": "restrictions_raw",
+      "type": "array",
+      "meaning": "保留實際限制文字；另附對應官方規則，唔只靠排版。",
+      "role": "scope"
+    },
+    {
+      "field": "read_status",
+      "type": "string",
+      "meaning": "observed、unreadable、not_shown、unknown；null 要配合狀態，唔用空白推定不存在。",
+      "role": "uncertainty"
+    },
+    {
+      "field": "verification_needed",
+      "type": "array",
+      "meaning": "列出要乘客開即時票面、查最新預訂、確認 IC 綁定或交站員核對嘅項目。",
+      "role": "action"
+    },
+    {
+      "field": "ride_status",
+      "type": "string",
+      "meaning": "預設 unverified；OCR 分類、收據、預訂資料或單見 QR 都唔自行切成可乘車。呢個係安全設計建議，唔係官方驗票結果。",
+      "role": "implementation_recommendation"
+    }
+  ],
+  "canonical_model_principles": [
+    {
+      "id": "model-document-entitlement",
+      "kind": "design_recommendation",
+      "text": "文件同權益分開。收據／座席案內可以描述已訂行程，但文件本身唔因此取得入閘用途。",
+      "related_family_ids": [
+        "smart",
+        "ic",
+        "pass",
+        "other"
+      ]
+    },
+    {
+      "id": "model-area-segment",
+      "kind": "design_recommendation",
+      "text": "travel_area 同 segments 分開。市內端點、周遊範圍、定期區間及單次列車上落站用唔同語義。",
+      "related_family_ids": [
+        "zone",
+        "pass",
+        "commute",
+        "shinkansen"
+      ]
+    },
+    {
+      "id": "model-combined-split",
+      "kind": "design_recommendation",
+      "text": "紙張數量唔等於權益數量。一張合票可以載基本車費及附加票；兩張分票要逐項配對。",
+      "related_family_ids": [
+        "base",
+        "shinkansen",
+        "private"
+      ]
+    },
+    {
+      "id": "model-unknown",
+      "kind": "design_recommendation",
+      "text": "日期、時間、列車、車廂、座位同站名都容許未知。保留原文同讀取狀態；唔由票價、尺寸、左右位置或缺欄自行補值。",
+      "related_family_ids": [
+        "base",
+        "limited",
+        "commute",
+        "ic"
+      ]
+    },
+    {
+      "id": "model-no-auto-ride",
+      "kind": "design_recommendation",
+      "text": "receipt、reservation_confirmation、usage_history、seat_information 同 qr_detected 線索本身唔觸發可乘車判定。實際數碼乘車券要另核對產品、即時畫面及啟用流程。",
+      "related_family_ids": [
+        "smart",
+        "ic",
+        "digital"
+      ]
+    }
+  ],
+  "families": [
+    {
+      "family_id": "base",
+      "name": "JR 普通乗車券（含金額式短途、區間式、片道及往復／連續票發售變遷）",
+      "applicability": "JR 東日本及 JR 東海所引普通乘車券指引；發售變遷按 JR 集團公告。唔套用到所有優惠商品或其他營運方。",
+      "gaps": "未逐字檢視清晰金額式短途官方票面圖。金額式／區間式係 OCR 版面分類，唔係法律效力判斷；實票須按日期、區間、限制及營運方確認。",
+      "rules": [
+        {
+          "rule_id": "base-01",
+          "jp": "短距離きっぷ",
+          "jp_evidence_kind": "官方頁面分類名，唔係已核實票面印字",
+          "meaning": "分開記錄可見出發站、金額、日期及限制。金額式票冇印到站就留空；唔由票價填唯一目的地，亦唔由細票尺寸判有效期。",
+          "passenger_action": "核對出發站同所需票價；目的地、有效日期或限制睇唔清，入閘前交站員確認。",
+          "source_urls": [
+            "https://www.jreast.co.jp/en/multi/ticket/examining.html"
+          ]
+        },
+        {
+          "rule_id": "base-02",
+          "jp": "東京都区内→大阪市内",
+          "jp_evidence_kind": "官方文字區間例",
+          "meaning": "區間式票分開讀起點、終點／市內範圍、經路同有效日期。例子端點係範圍，唔係指定東京站同大阪站。箭嘴唔授予任意途中出閘；短距離及大都市近郊區間等有途中下車限制。",
+          "passenger_action": "按票面範圍核對上落站；想中途出閘先問站員並保留車票。",
+          "source_urls": [
+            "https://www.jreast.co.jp/kippu/05.html",
+            "https://www.jreast.co.jp/kippu/04.html"
+          ]
+        },
+        {
+          "rule_id": "base-03",
+          "jp": "乗車券",
+          "jp_evidence_kind": "官方用語；只喺實票讀到時作文字線索",
+          "meaning": "普通乘車券支付基本運費。券名字、金額或區間唔直接表示已包特急附加費、指定席或 Green Car；同張票其他合併印發項目亦要讀。",
+          "passenger_action": "搭新幹線／特急前確認另有適用特急券，或合票已包含；Green Car 核對相應車廂券。",
+          "source_urls": [
+            "https://global.jr-central.co.jp/en/tickets/type/types.html"
+          ]
+        },
+        {
+          "rule_id": "base-04",
+          "jp": "往復乗車券／連続乗車券／片道乗車券",
+          "jp_evidence_kind": "JR 集團公告用語，唔保證票面格式",
+          "meaning": "保留實際券種、方向、區間及有效日期；兩張票或ゆき／かえり字樣唔自動判成舊制往復票。往復及連續乘車券最後發售日係 2026-03-13；2026-03-14 起相關行程改買兩張片道票，往復割引終了。截止日前售出相關舊票可用至各自有效期完結。",
+          "passenger_action": "每段用相符方向及日期嘅票；新購相關行程買兩張片道票。舊票逐張核對有效期，唔因停售直接棄票。",
+          "source_urls": [
+            "https://www.jreast.co.jp/press/2025/20251008_ho02.pdf"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "JR-EAST — How to Read Tickets",
+          "url": "https://www.jreast.co.jp/en/multi/ticket/examining.html",
+          "evidence": "Basic Fare Tickets／Short Distance Ticket 分類及核對提示；格式可能不同、部分票冇字母表記。資料截至 2015 年 3 月；專家文字抽取未能逐字核對票圖。"
+        },
+        {
+          "title": "JR東日本 — 途中下車",
+          "url": "https://www.jreast.co.jp/kippu/05.html",
+          "evidence": "文字例東京都区内→大阪市内；市內端點下車處理及短距離、大都市近郊區間途中下車限制。"
+        },
+        {
+          "title": "JR東日本 — 乗車券の有効期間",
+          "url": "https://www.jreast.co.jp/kippu/04.html",
+          "evidence": "有效期涉及距離及大都市近郊區間條件，唔由票尺寸或箭嘴決定。"
+        },
+        {
+          "title": "JR Central — Types of Tickets",
+          "url": "https://global.jr-central.co.jp/en/tickets/type/types.html",
+          "evidence": "普通／快速一般基本券；新幹線／特急需基本券加適用特急券；Green Car 另需相應券。"
+        },
+        {
+          "title": "JRグループ — 往復乗車券及び連続乗車券の発売終了日等について",
+          "url": "https://www.jreast.co.jp/press/2025/20251008_ho02.pdf",
+          "evidence": "2025-10-08 公告：最後發售日、新制兩張片道票、往復割引終了；舊票可用至有效期完結。"
+        }
+      ]
+    },
+    {
+      "family_id": "zone",
+      "name": "JR 特定都区市内・山手線内及經由欄",
+      "applicability": "所引 JR 區域制度及經路指引；區域制度頁標示 2026-04-01 現行。適用站以官方區域圖為準。",
+      "gaps": "官方樣票係示意版式，舊示例日期唔判斷現票效力。未核實樣票有日文経由、途中下車或山手線内印字。實票要核對票種、日期、有效期、經路及其他條件。",
+      "rules": [
+        {
+          "rule_id": "zone-01",
+          "jp": "東京都区内／大阪市内",
+          "jp_evidence_kind": "JR 東海官方樣票已讀欄位文字",
+          "meaning": "分別係出發同到達區域，有方向箭嘴；唔係指定東京站同大阪站。欄位位置只助識讀，適用範圍按區域指引。",
+          "passenger_action": "分開記錄兩端區域同方向；揀區域內適用 JR 站上落車，唔當涵蓋全市所有鐵路。",
+          "source_urls": [
+            "https://global.jr-central.co.jp/en/tickets/read/_img/pc/ind_img_01.png",
+            "https://railway.jr-central.co.jp/ticket-rule/rule21.html"
+          ]
+        },
+        {
+          "rule_id": "zone-02",
+          "jp": "山手線内",
+          "jp_evidence_kind": "官方指引區域名稱；樣票未展示",
+          "meaning": "適用乘車券可喺同區域適用站開始／結束。唔靠地圖上身處山手線環內判定。",
+          "passenger_action": "原票真係讀到先記錄，唔由東京站或距離補出；上落前核對官方區域圖。",
+          "source_urls": [
+            "https://railway.jr-central.co.jp/ticket-rule/rule21.html"
+          ]
+        },
+        {
+          "rule_id": "zone-03",
+          "jp": "途中下車",
+          "jp_evidence_kind": "官方指引用語；樣票確認英文提示，未確認此日文印字",
+          "meaning": "都區市內／山手線內端點票喺該端點同區域內唔准途中下車；區域端點唔係任搭通票。",
+          "passenger_action": "唔計劃喺端點區域出閘遊覽後同票繼續；需要出閘先問站員。站內轉車唔自動當途中下車。",
+          "source_urls": [
+            "https://railway.jr-central.co.jp/ticket-rule/rule21.html",
+            "https://global.jr-central.co.jp/en/tickets/read/_img/pc/ind_img_01.png"
+          ]
+        },
+        {
+          "rule_id": "zone-04",
+          "jp": "経由／経路",
+          "jp_evidence_kind": "官方行文用語；未核實樣票印字",
+          "meaning": "經路同端點分開。JR 東日本特定列車例外容許票面顯示運賃計算經路；唔一概逐段等同實搭路線，亦唔授予任選路線。",
+          "passenger_action": "只保留可讀經由內容及次序，冇字唔補経由標籤；改路或讀唔清先問站員。",
+          "source_urls": [
+            "https://www.jreast.co.jp/ryokaku/02_hen/03_syo/01_setsu/04.html"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "JR 東海：How to read the information on the tickets — Basic Fare Ticket 官方樣票",
+          "url": "https://global.jr-central.co.jp/en/tickets/read/_img/pc/ind_img_01.png",
+          "evidence": "專家讀到東京都区内、大阪市内、方向箭嘴及英文市內不可途中下車提示。冇複製票圖或識別碼。"
+        },
+        {
+          "title": "JR 東海：運賃計算の特例（2026年4月1日現在）",
+          "url": "https://railway.jr-central.co.jp/ticket-rule/rule21.html",
+          "evidence": "同區域適用站開始／結束，但同端點區域不可途中下車；附區域圖。"
+        },
+        {
+          "title": "JR 東日本：旅客営業規則，第70條及第70條之2",
+          "url": "https://www.jreast.co.jp/ryokaku/02_hen/03_syo/01_setsu/04.html",
+          "evidence": "経由／経路官方用語；特定列車例外票面可顯示運賃計算經路。"
+        }
+      ]
+    },
+    {
+      "family_id": "limited",
+      "name": "JR 在來線特急券：指定席、自由席、グリーン、座席未指定券",
+      "applicability": "所引 JR 東日本在來線特急及 JR 東海票券組合；JR 東日本列出列車嘅自由席限制唔推廣到全日本。",
+      "gaps": "未逐字核對上落站清晰可讀嘅在來線樣票；唔保證固定標題或欄名。版面、缺欄及座位號只係線索。實際適用連日期、區間、設備及購票條件確認。",
+      "rules": [
+        {
+          "rule_id": "limited-01",
+          "jp": "特急券／指定席特急券／乗車券",
+          "jp_evidence_kind": "已核對官方用語，唔保證固定票面標籤",
+          "meaning": "分開記錄票種、乘車日期、特急上落站、列車同指定座位。特急券字樣唔自動包基本車費。",
+          "passenger_action": "核對日期、區間、班次及指定座位；另確認基本車費由乘車券、合票或適用憑證涵蓋。",
+          "source_urls": [
+            "https://www.jreast.co.jp/ltd_exp/guide/",
+            "https://global.jr-central.co.jp/en/tickets/type/combinations.html"
+          ]
+        },
+        {
+          "rule_id": "limited-02",
+          "jp": "自由席特急券",
+          "jp_evidence_kind": "官方票種用語",
+          "meaning": "自由席同座席未指定券分開。冇座位號唔自動分類自由席，亦冇保證座位。",
+          "passenger_action": "先查列車有冇自由席。JR 東日本所列あずさ、かいじ、踊り子、成田エクスプレス等唔接受自由席特急券，另確認適用票種。",
+          "source_urls": [
+            "https://www.jreast.co.jp/ltd_exp/guide/",
+            "https://global.jr-central.co.jp/en/tickets/type/combinations.html"
+          ]
+        },
+        {
+          "rule_id": "limited-03",
+          "jp": "グリーン車／指定席グリーン券",
+          "jp_evidence_kind": "官方設備及票種用語",
+          "meaning": "設備、區間、指定座位分開。車廂／座位號唔足以識別 Green。JR 組合表列在來線特急綠色指定席需特急券加指定席グリーン券，另需基本車費。",
+          "passenger_action": "核對購票已涵蓋 Green、指定列車及座位；普通列車 Green 券唔直接套到在來線特急。",
+          "source_urls": [
+            "https://www.jreast.co.jp/kippu/03.html",
+            "https://global.jr-central.co.jp/en/tickets/type/combinations.html"
+          ]
+        },
+        {
+          "rule_id": "limited-04",
+          "jp": "座席未指定券",
+          "jp_evidence_kind": "JR 東日本官方票種用語",
+          "meaning": "相關特急可坐普通車空席，唔係自由席車廂票，冇保證座位。日期／區間獨立核對；缺列車或座位唔補指定值。",
+          "passenger_action": "確認停站及條件；持該座位指定席票乘客到來要讓座。有燈按官方紅／黃燈指引，黃燈表示後續已有預約，要移其他空席。決定班次可乘車前喺指定席機／窗口指定座位。",
+          "source_urls": [
+            "https://www.jreast.co.jp/ltd_exp/guide/"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "JR東日本｜首都圏発着 在来線特急のご案内：ご利用方法",
+          "url": "https://www.jreast.co.jp/ltd_exp/guide/",
+          "evidence": "專家已讀正文：相關列車自由席限制、指定席使用、座席未指定券空席及讓座、座席燈及乘車前指定方法。"
+        },
+        {
+          "title": "JR東日本｜きっぷの組合せ",
+          "url": "https://www.jreast.co.jp/kippu/03.html",
+          "evidence": "分普通指定席、自由席、Green 指定席；Green 指定席需特急券及指定席グリーン券，另需基本券。"
+        },
+        {
+          "title": "JR Central｜Combinations of tickets",
+          "url": "https://global.jr-central.co.jp/en/tickets/type/combinations.html",
+          "evidence": "英文組合表分 Reserved、Non-reserved、Green Reserved；附加券外仍需 basic fare ticket。"
+        }
+      ]
+    },
+    {
+      "family_id": "shinkansen",
+      "name": "新幹線紙本乘車券／特急券：分票、合票與指定班次",
+      "applicability": "所引 JR 東海／JR 東日本紙票指引。電子票、通票座席券及旅行商品按各商品另核對。",
+      "gaps": "官方示例係 Sample，唔係實票；專家文字抽取未核實具體站名，冇轉錄。圖旁解說同票面印字分開。來源版本日期唔表示紙票停售。",
+      "rules": [
+        {
+          "rule_id": "shinkansen-01",
+          "jp": "乗車券／特急券",
+          "jp_evidence_kind": "官方票種用語",
+          "meaning": "基本車資同新幹線附加費可兩張或合一張。分開記錄票務內容，唔以紙張數判斷全部項目已齊。",
+          "passenger_action": "檢查全部紙票；只見特急券而基本券部分未確認，入閘前問職員。",
+          "source_urls": [
+            "https://travel.jr-central.co.jp/plan/tokushu/shinkansen/ride/"
+          ]
+        },
+        {
+          "rule_id": "shinkansen-02",
+          "jp": "列車名／号車／座席番号",
+          "jp_evidence_kind": "官方解說用語，唔保證票面同名欄位",
+          "meaning": "指定席特急券記錄列車、車廂及座位；日期及出發時間一齊保存。基本券有效日數唔表示任搭其他班次。",
+          "passenger_action": "對照站屏確認班次及月台，按票面車廂／座位；改班次先問售票處。",
+          "source_urls": [
+            "https://travel.jr-central.co.jp/plan/tokushu/shinkansen/ride/"
+          ]
+        },
+        {
+          "rule_id": "shinkansen-03",
+          "jp": "出発地／目的地；乗車駅／降車駅",
+          "jp_evidence_kind": "JR 東日本圖旁欄位解說，未核實為票面字面標籤",
+          "meaning": "乘車券出發／目的地同特急券上落站各自記錄，唔預設兩者完全一樣。",
+          "passenger_action": "核對新幹線實際上落站同基本車資全程；有歧義交職員。",
+          "source_urls": [
+            "https://www.jreast.co.jp/tc/downloads/pdf/jr-east_guide_tc.pdf"
+          ]
+        },
+        {
+          "rule_id": "shinkansen-04",
+          "jp": "乗車券と特急券は同時に投入してください",
+          "jp_evidence_kind": "官方入閘指示，唔係票面標籤",
+          "meaning": "分開磁性紙票一齊投入新幹線閘機；外觀或票種 OCR 本身唔確認仍可使用。",
+          "passenger_action": "分票疊埋同時入閘並取回吐出票；拒收就搵職員，唔自行當其中一張足夠。",
+          "source_urls": [
+            "https://www.jreast.co.jp/tc/downloads/pdf/jr-east_guide_tc.pdf"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "JR 東海ツアーズ：新幹線の乗り方完全ガイド",
+          "url": "https://travel.jr-central.co.jp/plan/tokushu/shinkansen/ride/",
+          "evidence": "資料截至 2025 年 11 月；正文確認分票通常兩張同時入閘亦有合票；列車、車廂、座位及月台核對。"
+        },
+        {
+          "title": "JR 東日本指南（繁體中文／日文，2025.3）",
+          "url": "https://www.jreast.co.jp/tc/downloads/pdf/jr-east_guide_tc.pdf",
+          "evidence": "Sample 紙票旁解說出發／目的地、上落站、日期、時刻、座位；同時投入乘車券及特急券指示。"
+        },
+        {
+          "title": "JR Central：How to read the information on the tickets",
+          "url": "https://global.jr-central.co.jp/en/tickets/read/",
+          "evidence": "分 Basic Fare Ticket 及 Limited Express Reserved Seat Ticket；核對票面、格式及英文差異提示。"
+        }
+      ]
+    },
+    {
+      "family_id": "smart",
+      "name": "JR 電子預訂：SmartEX／えきねっと；車票、座席憑條同預訂詳情分開",
+      "applicability": "所引 SmartEX 同えきねっと產品；按 2026-12-09 核對。唔以服務品牌推定所有產品乘車方式。",
+      "gaps": "專家讀過實際官方頁及票樣欄位解說，未逐字目視票樣圖；冇提供樣票站名。紙本 EXご利用票當時仍發行；2027-02-24／部分站 02-25 停發已公告。舊 OCR 圖仍可能有舊格式。",
+      "rules": [
+        {
+          "rule_id": "smart-01",
+          "jp": "EXご利用票（座席のご案内）",
+          "jp_evidence_kind": "官方預訂憑條名稱及欄位解說，唔保證每版固定印字",
+          "meaning": "預訂內容憑條可記日期、區間、時刻、列車、座位及逐段轉乘；憑條本身唔通過閘機。",
+          "passenger_action": "核對可讀站名／時間。IC 乘車拍指定卡；QR-Ticket 用對應乘客 QR 入出閘。紙憑條仍發行時取走保留供車員查看，唔投入閘機。",
+          "source_urls": [
+            "https://smart-ex.jp/entraining/iccard/",
+            "https://smart-ex.jp/en/entraining/qr/"
+          ]
+        },
+        {
+          "rule_id": "smart-02",
+          "jp": "早特／S",
+          "jp_evidence_kind": "官方憑條解說確認標記",
+          "meaning": "早特限制預訂列車／座席；S 表示特大行李空間附設座席。係產品／座席提示，唔係站名，亦唔令憑條可入閘。",
+          "passenger_action": "真係讀到先標記相應限制／行李座席；冇標記唔推任搭，唔由標記補站名／座位。",
+          "source_urls": [
+            "https://smart-ex.jp/entraining/iccard/"
+          ]
+        },
+        {
+          "rule_id": "smart-03",
+          "jp": "えきねっと ご利用票兼領収書／予約內容確認メール",
+          "jp_evidence_kind": "官方收據及確認郵件名稱",
+          "meaning": "分別係付款收據及預訂郵件。服務名、金額、列車／座位資料唔自動令文件成入閘車票。",
+          "passenger_action": "分類收據／預訂資料，只抄可見值；登入查最新內容及產品，再按產品用 IC、乘車 QR 或領紙票。",
+          "source_urls": [
+            "https://www.eki-net.com/top/jrticket/guide/pay/",
+            "https://www.eki-net.com/top/jrticket/guide/geton/e-ticket.html"
+          ]
+        },
+        {
+          "rule_id": "smart-04",
+          "jp": "新幹線eチケット／座席票",
+          "jp_evidence_kind": "官方產品及打印紙名稱；入場済係發行機畫面狀態，未核實票面印字",
+          "meaning": "座席票只提供列車／座位等，唔可當車票。呢款新幹線eチケット唔發領票 QR 或受取コード，唔套用其他えきねっと產品。",
+          "passenger_action": "每次預訂確認座位已綁乘車 IC，再拍卡入閘；座席票只核對班次／座位。",
+          "source_urls": [
+            "https://www.eki-net.com/top/jrticket/guide/geton/e-ticket.html"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "SmartEX：交通系ICカードでの乗車方法",
+          "url": "https://smart-ex.jp/entraining/iccard/",
+          "evidence": "EXご利用票日期、區間、時刻、列車及座席欄位解說；早特、S；憑條唔入閘，車內查核使用。"
+        },
+        {
+          "title": "SmartEX：Boarding with QR-Ticket",
+          "url": "https://smart-ex.jp/en/entraining/qr/",
+          "evidence": "每座各自 QR-Ticket 入出閘；Seat Information 要領取保留，唔作入出閘。"
+        },
+        {
+          "title": "SmartEX：紙の「EXご利用票（座席のご案内）」の終了について",
+          "url": "https://smart-ex.jp/lp/seat-info-abolition/",
+          "evidence": "2027-02-24、部分站 02-25 停紙憑條；之後 App、完成郵件或詳情畫面查座席。"
+        },
+        {
+          "title": "えきねっと：お支払い方法",
+          "url": "https://www.eki-net.com/top/jrticket/guide/pay/",
+          "evidence": "付款後可發 PDF ご利用票兼領収書；未按期限付款自動取消申請。"
+        },
+        {
+          "title": "えきねっと：新幹線eチケットサービスでの乗車方法",
+          "url": "https://www.eki-net.com/top/jrticket/guide/geton/e-ticket.html",
+          "evidence": "每次預訂綁 IC；打印座席票唔可當車票；分預訂郵件／座席票；不發領票 QR 或受取コード。"
+        }
+      ]
+    },
+    {
+      "family_id": "private",
+      "name": "私鐵特急・座席券：近鐵特急券及與普通乘車券關係",
+      "applicability": "只適用已核對近鐵現行指引，唔推廣至小田急、JR 或所有私鐵。日文主要頁標示截至 2026-09-09。",
+      "gaps": "官方英文頁樣票嵌圖未視讀站名／逐字印字；下列係官方名稱及說明資料項，唔虛構固定欄名。OCR 唔驗真偽、更改狀態或現時有效性。",
+      "rules": [
+        {
+          "rule_id": "private-01",
+          "jp": "特急券／乗車券",
+          "jp_evidence_kind": "官方票種名稱，未核實樣票逐字印字",
+          "meaning": "近鐵特急需基本乘車憑證同特急券；有合票樣式，一張紙／座位資料唔直接證明基本車資已包。",
+          "passenger_action": "先確認全程基本憑證；可按條件用紙票、周遊券、IC 等，唔一定另外一張紙，再核對特急券。",
+          "source_urls": [
+            "https://www.kintetsu.co.jp/gyoumu/kippu/about/about.html",
+            "https://www.kintetsu.co.jp/foreign/english/about/limited_express/ticket.html"
+          ]
+        },
+        {
+          "rule_id": "private-02",
+          "jp": "ご乗車日・列車・車両・座席・乗車区間",
+          "jp_evidence_kind": "官方說明資料項，唔係固定票面欄名",
+          "meaning": "分日期、指定列車、車廂、座位及特急區間；特急券限指定列車。特急區間唔自動等於基本車資全程。",
+          "passenger_action": "按實票核對上落站、日期、列車再入座；唔一致／讀唔清上車前問站員，唔自行改搭。",
+          "source_urls": [
+            "https://www.kintetsu.co.jp/gyoumu/kippu/tokkyuuken/tokkyuuken.html",
+            "https://www.kintetsu.co.jp/foreign/english/about/limited_express/ticket.html"
+          ]
+        },
+        {
+          "rule_id": "private-03",
+          "jp": "特別車両券／しまかぜ特別車両券／個室券",
+          "jp_evidence_kind": "官方票種名稱",
+          "meaning": "部分座席另需附加券：デラックス席需基本券、特急券及特別車両券；しまかぜ個室另需個室券。特急券／座位號唔自動包齊全部附加費。",
+          "passenger_action": "先辨列車及座席種類，再核對全部所需附加項目；有疑問問站員。",
+          "source_urls": [
+            "https://www.kintetsu.co.jp/gyoumu/kippu/tokkyuuken/tokkyuuken.html"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "近畿日本鉄道：特急券のご案内",
+          "url": "https://www.kintetsu.co.jp/gyoumu/kippu/tokkyuuken/tokkyuuken.html",
+          "evidence": "截至 2026-09-09：特急全指定；基本券加特急券；日期、列車、車廂、座位、區間；限指定列車；附加券要求。"
+        },
+        {
+          "title": "近畿日本鉄道：きっぷの種類と発売について",
+          "url": "https://www.kintetsu.co.jp/gyoumu/kippu/about/about.html",
+          "evidence": "截至 2026-09-09：網上特急券唔含基本券；可用 ICOCA 等 IC 或另買基本券；確認票種名稱。"
+        },
+        {
+          "title": "Kintetsu Railway：Limited Express Tickets",
+          "url": "https://www.kintetsu.co.jp/foreign/english/about/limited_express/ticket.html",
+          "evidence": "全預留、限指定列車、可能查兩種券；基本憑證選項；獨立／合併／轉乘樣票讀法圖片及購票後核對提示。"
+        }
+      ]
+    },
+    {
+      "family_id": "metro",
+      "name": "地下鐵、地方普通車票（金額票／連絡乘車券）",
+      "applicability": "東京 Metro 普通／連絡票、JR 東日本連絡發售範圍及北越急行指定歷史記念票。營運商規則分開用。",
+      "gaps": "未逐字視讀票例圖；北越站名來自 PDF 可抽取圖說，唔係全票面核實。唔由金額推唯一目的地、普通票推座位，或直通運行推跨公司有效。",
+      "rules": [
+        {
+          "rule_id": "metro-01",
+          "jp": "円；普通券（きっぷ）",
+          "jp_evidence_kind": "金額文字／官方票種名；後者唔保證印票面",
+          "meaning": "記可見營運商、站名、金額、日期。金額唔指定唯一目的站；東京 Metro 普通券按區間運賃購買，發售當日有效。",
+          "passenger_action": "核對紙票而非 IC 運賃；不足補差額，日期讀唔清問站員。",
+          "source_urls": [
+            "https://www.tokyometro.jp/ticket/types/regular/index.html"
+          ]
+        },
+        {
+          "rule_id": "metro-02",
+          "jp": "連絡普通券／連絡乗車券",
+          "jp_evidence_kind": "官方分類／說明用語，唔保證票面標題",
+          "meaning": "公司／站名／金額只係線索；唔包括所有直通列車、轉乘站或他公司全線。Metro 都營連絡普通券由買票站起適用券面金額相當區間；其他連絡發售範圍另查。",
+          "passenger_action": "核對區間／公司／指定轉乘站。須出閘嘅指定都營轉乘站投入票後取回；九段下、白金高輪本可閘內轉乘，想出閘再入先通知站員，唔自行投票。",
+          "source_urls": [
+            "https://www.tokyometro.jp/ticket/types/connection/index.html"
+          ]
+        },
+        {
+          "rule_id": "metro-03",
+          "jp": "乗越し・乗継ぎ／オレンジ色の改札機",
+          "jp_evidence_kind": "官方使用指引，唔係票面字樣",
+          "meaning": "Metro 普通券一般出閘失效；官方指定站外轉乘例外須票價足夠到轉乘站、橙色閘機及 60 分鐘內轉乘。",
+          "passenger_action": "入閘取回票保留；站外轉乘先核對指定站及路線組合，分唔清普通票例外／連絡票安排先問站員。",
+          "source_urls": [
+            "https://www.tokyometro.jp/ticket/types/regular/index.html",
+            "https://www.tokyometro.jp/en/tips/before.html"
+          ]
+        },
+        {
+          "rule_id": "metro-04",
+          "jp": "十日町駅からほくほく大島駅；見本",
+          "jp_evidence_kind": "官方 PDF 票例圖說及抽取文字，未逐字視讀全票圖",
+          "meaning": "可理解站名＋から＋站名方向，唔套成所有地方票格式。北越呢款記念票使用期只到 2025-03-31，唔係現行可用票。",
+          "passenger_action": "按原文記起訖唔交換；見本標樣本。舊／記念票另查期限及次數，唔套 Metro 當日有效。",
+          "source_urls": [
+            "https://www.hokuhoku.co.jp/press/20241002.pdf"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "東京メトロ｜普通券（きっぷ）",
+          "url": "https://www.tokyometro.jp/ticket/types/regular/index.html",
+          "evidence": "區間運賃、發售當日有效、不足補費、出閘失效及指定站橙閘／60 分鐘例外。"
+        },
+        {
+          "title": "東京メトロ｜連絡普通券",
+          "url": "https://www.tokyometro.jp/ticket/types/connection/index.html",
+          "evidence": "都營連絡有效區間、指定轉乘站、取回票及通知職員嘅條件。"
+        },
+        {
+          "title": "Tokyo Metro｜Before Getting on the Subway",
+          "url": "https://www.tokyometro.jp/en/tips/before.html",
+          "evidence": "按運賃購票、JR 及其他鐵路連絡票、入閘取回紙票。"
+        },
+        {
+          "title": "JR東日本｜連絡乗車券の発売範囲",
+          "url": "https://www.jreast.co.jp/kippu/25.html",
+          "evidence": "只列 JR 東日本購票嘅發售範圍；他營運商另問，標各駅亦有可能不發售。"
+        },
+        {
+          "title": "北越急行｜コラボ記念乗車券セット（第2弾）発売案内",
+          "url": "https://www.hokuhoku.co.jp/press/20241002.pdf",
+          "evidence": "A 型硬券商品及十日町至ほくほく大島圖說；2024-10-12 至 2025-03-31 發售／使用，期間內一次有效。"
+        }
+      ]
+    },
+    {
+      "family_id": "pass",
+      "name": "不限次數周遊券／一日券／訪日旅客鐵路周遊券",
+      "applicability": "都区内パス、のんびりホリデーSuicaパス、JAPAN RAIL PASS 及指定席券例圖；範圍／例外按完整產品名查官方頁。",
+      "gaps": "冇待辨識原票。只有指定席官方例圖印字已作視覺核對；其他日文係產品名／指引用語。唔把歷史票面套作現行使用條件。",
+      "rules": [
+        {
+          "rule_id": "pass-01",
+          "jp": "都区内パス／のんびりホリデーSuicaパス／JAPAN RAIL PASS",
+          "jp_evidence_kind": "官方產品名，未核實待辨識原票印字",
+          "meaning": "完整名稱識別產品；覆蓋唔由一對站名或パス字眼判斷。JAPAN RAIL PASS のぞみ／みずほ須乘車前另買專用票配合有效 PASS，部分非 JR 區間另收費。",
+          "passenger_action": "先保留完整產品名，再查官方範圍同列車例外。",
+          "source_urls": [
+            "https://www.jreast.co.jp/tokyo/tickets_otoku/",
+            "https://japanrailpass.net/en/about_jrp/route/"
+          ]
+        },
+        {
+          "rule_id": "pass-02",
+          "jp": "1日間有効／フリーエリア／利用期間",
+          "jp_evidence_kind": "官方指引用語，唔係每票必有印字",
+          "meaning": "有效日同區域分開。兩款 JR 東日本產品都一日，但のんびりホリデーSuicaパス另有限定使用日，區域亦唔同。",
+          "passenger_action": "抽取可讀日期、日數、範圍；一日唔自行轉成購票起計 24 小時。越區／搭特急新幹線先查額外車費及限制。",
+          "source_urls": [
+            "https://www.jreast.co.jp/tokyo/tickets_otoku/"
+          ]
+        },
+        {
+          "rule_id": "pass-03",
+          "jp": "新幹線指定券／東京 → 新大阪／発／着",
+          "jp_evidence_kind": "指定席官方例圖可見印字，唔係 PASS 本體",
+          "meaning": "例圖箭嘴係該班上落站，発／着配時刻；指定席券區間唔界定 PASS 全套範圍。",
+          "passenger_action": "同行指定席券另記日期、站名、列車、時刻、車廂及座位；持 JAPAN RAIL PASS 坐指定席須乘車前領指定席券。",
+          "source_urls": [
+            "https://japanrailpass.net/use/how-to-read-ticket/",
+            "https://japanrailpass.net/use/conditions-for-use/"
+          ]
+        },
+        {
+          "rule_id": "pass-04",
+          "jp": "利用期間／旅券／自動改札機",
+          "jp_evidence_kind": "官方使用規則用語",
+          "meaning": "JAPAN RAIL PASS 受本人資格、期間、列車範圍限制且唔保證座位；指定席券本身唔係入閘 PASS。",
+          "passenger_action": "帶護照。磁票用可接受紙票閘，投入 PASS 後取回，唔用 IC-only 或只投指定席券；Suica 型一日券按指引拍卡。",
+          "source_urls": [
+            "https://japanrailpass.net/en/use/automatic-ticket-gate/",
+            "https://japanrailpass.net/use/conditions-for-use/",
+            "https://www.jreast.co.jp/tokyo/tickets_otoku/"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "JR東日本：おでかけに便利なきっぷ",
+          "url": "https://www.jreast.co.jp/tokyo/tickets_otoku/",
+          "evidence": "一日有效、各フリーエリア、限定日、列車限制及 Suica 區外精算。"
+        },
+        {
+          "title": "ジャパン・レール・パス：きっぷの見方",
+          "url": "https://japanrailpass.net/use/how-to-read-ticket/",
+          "evidence": "專家視读指定席例圖新幹線指定券、東京至新大阪；日期、列車、発着、車廂及座位解說。唔係 PASS 例圖。"
+        },
+        {
+          "title": "JAPAN RAIL PASS：Scope of validity",
+          "url": "https://japanrailpass.net/en/about_jrp/route/",
+          "evidence": "適用交通／例外；のぞみ、みずほ另買專用票配有效 PASS；部分非 JR 區間另費。"
+        },
+        {
+          "title": "JAPAN RAIL PASS：Automatic ticket gates",
+          "url": "https://japanrailpass.net/en/use/automatic-ticket-gate/",
+          "evidence": "投入 PASS 取回；排除 IC-only；只持指定席券或のぞみ／みずほ專用票唔過自動閘。"
+        },
+        {
+          "title": "ジャパン・レール・パス：利用時の規則",
+          "url": "https://japanrailpass.net/use/conditions-for-use/",
+          "evidence": "2026 年 4 月版本：本人、護照、期間、乘車前指定席券；唔保證有座。"
+        }
+      ]
+    },
+    {
+      "family_id": "commute",
+      "name": "定期券（通勤／通學；磁氣票／IC）",
+      "applicability": "JR 東日本通勤／通學定期及指定 Suica／TOICA 跨區指引。唔涵蓋 FREX、Green 等特殊定期；オフピーク另按指定站／時段。",
+      "gaps": "未確認清晰實票樣本；印字規定及官方區間圖例同實票觀察分開。OCR 唔驗 IC 登錄狀態或持有人資格。磁氣定期仍係官方選項，唔當全面停用。",
+      "rules": [
+        {
+          "rule_id": "commute-01",
+          "jp": "通勤定期／通学定期券",
+          "jp_evidence_kind": "第6種樣式明文通勤定期；通学定期券係官方票種名稱",
+          "meaning": "按可讀票種分類，另抽姓名、有效日；唔預設每票完整印通学定期券。票種字樣唔確認持有人資格。",
+          "passenger_action": "核對本人及日期，唔借人；通學使用帶指定學校證明或符合要求代用學生證。",
+          "source_urls": [
+            "https://www.jreast.co.jp/kippu/yakkan/pdf/history260226-9.pdf",
+            "https://www.jreast.co.jp/ryokaku/02_hen/04_syo/02_setsu/14.html",
+            "https://www.jreast.co.jp/ryokaku/02_hen/04_syo/02_setsu/15.html"
+          ]
+        },
+        {
+          "rule_id": "commute-02",
+          "jp": "経由駅／経路",
+          "jp_evidence_kind": "官方申請用語，唔係通用票面欄名",
+          "meaning": "兩端站同經由分開。兩站唔決定中間路線；唔自行補最短路或轉車站，唔由左至右定今次方向。",
+          "passenger_action": "核對登錄經路；想改路／經由讀唔清問發行公司。",
+          "source_urls": [
+            "https://www.jreast.co.jp/net-de-teiki/reserve/"
+          ]
+        },
+        {
+          "rule_id": "commute-03",
+          "jp": "小田原⇔三島／逆方向",
+          "jp_evidence_kind": "跨 Suica／TOICA 官方使用圖例，唔係已核實票面印字",
+          "meaning": "圖例明示定期區間內入出閘及反向同樣處理。方向效力來自產品指引，唔單靠⇔；定期唔係一次單程票。",
+          "passenger_action": "來回沿有效區間使用；OCR 記兩端，乘客另提供今次上落站，唔固定首站為今次上車。",
+          "source_urls": [
+            "https://www.jreast.co.jp/suica/ic/howtoget/toica_matagari/index.html",
+            "https://www.jreast.co.jp/ryokaku/02_hen/04_syo/01_setsu/"
+          ]
+        },
+        {
+          "rule_id": "commute-04",
+          "jp": "Suica定期券／磁気定期券",
+          "jp_evidence_kind": "官方介質及票種用語",
+          "meaning": "媒介分開；Suica 標誌唔表示全部路線定期包晒。一般區外可按條件扣儲值；跨 Suica／TOICA 且越定期區間另有精算限制。有效期前後按 Fare Card 處理。",
+          "passenger_action": "IC 入出拍卡，區外核對範圍／餘額；跨區越界按指引買票／精算。期前後唔當定期免費；磁票讀唔清交發行站。",
+          "source_urls": [
+            "https://www.jreast.co.jp/net-de-teiki/reserve/",
+            "https://www.jreast.co.jp/suica/ic/use/auto_pay/commute.html",
+            "https://www.jreast.co.jp/suica/ic/howtoget/toica_matagari/index.html",
+            "https://www.jreast.co.jp/en/multi/welcomesuicamobile/kiyaku/iccard_rules.html",
+            "https://www.jreast.co.jp/ryokaku/02_hen/04_syo/01_setsu/"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "JR東日本：旅客営業規則の一部改正（2026年）",
+          "url": "https://www.jreast.co.jp/kippu/yakkan/pdf/history260226-9.pdf",
+          "evidence": "第223條第6種首行通勤定期；第35、36條保留通勤／通學；部分舊樣式暫可使用。"
+        },
+        {
+          "title": "JR東日本：通勤・通学の定期券の申込み方法",
+          "url": "https://www.jreast.co.jp/net-de-teiki/reserve/",
+          "evidence": "申請分乗車駅、降車駅、經由站／經路；Suica 及磁気選項，非全票面標籤。"
+        },
+        {
+          "title": "JR東日本：定期乗車券が無効となる場合，第168條",
+          "url": "https://www.jreast.co.jp/ryokaku/02_hen/04_syo/02_setsu/14.html",
+          "evidence": "非本人、通學資格喪失、期前後、欠所需通學證明等情況。"
+        },
+        {
+          "title": "JR東日本：通学定期乗車券等の効力，第170條",
+          "url": "https://www.jreast.co.jp/ryokaku/02_hen/04_syo/02_setsu/15.html",
+          "evidence": "攜指定學校證明；符合樣式證明／學生證可代用。"
+        },
+        {
+          "title": "JR東日本：乗車券類の使用条件及券面不明處理，第147至149條",
+          "url": "https://www.jreast.co.jp/ryokaku/02_hen/04_syo/01_setsu/",
+          "evidence": "定期唔限一次；票面不明可交發行站申請書替。"
+        },
+        {
+          "title": "JR東日本：TOICAエリアにまたがるSuica定期券",
+          "url": "https://www.jreast.co.jp/suica/ic/howtoget/toica_matagari/index.html",
+          "evidence": "小田原⇔三島圖例，逆向同樣；跨區限定期區間內，跨區越界另精算／預買票。"
+        },
+        {
+          "title": "JR東日本：Suica定期券の利用",
+          "url": "https://www.jreast.co.jp/suica/ic/use/auto_pay/commute.html",
+          "evidence": "充值及拍卡，可自動精算適用區外；不足充值，TOICA 跨區另有條件。"
+        },
+        {
+          "title": "JR EAST: East Japan Railway Company IC Card Ticket Handling Rules",
+          "url": "https://www.jreast.co.jp/en/multi/welcomesuicamobile/kiyaku/iccard_rules.html",
+          "evidence": "截至 2026-03-14：第21條期前後 Fare Card；第41及41-2條分普通／Off-Peak 效力。"
+        }
+      ]
+    },
+    {
+      "family_id": "ic",
+      "name": "IC 卡、交通履歷、充值及領收書",
+      "applicability": "JR 東日本 Suica／Welcome Suica Mobile 及 PASMO 所引服務；Android Mobile PASMO 收據流程唔套 Apple Pay 或其他卡。",
+      "gaps": "官方印字代碼表已核實，未核實清晰實體票左右欄版面；唔提供固定座標。履歷唔當可乘車票證，亦唔驗卡現時效力或入閘資格。",
+      "rules": [
+        {
+          "rule_id": "ic-01",
+          "jp": "入／出／＊入",
+          "jp_evidence_kind": "PASMO 官方印字種別表",
+          "meaning": "入係儲值車資乘車，出係儲值出閘；＊入涉及出閘轉乘並符合通算／優惠條件。配對代碼及站名係已發生履歷，唔係下一程方向；位置唔證明途經路線。",
+          "passenger_action": "同筆配入出代碼及站名；配對唔清留未確定，唔由左右站名補起訖。",
+          "source_urls": [
+            "https://www.pasmo.co.jp/mobile-and/use/money/history/"
+          ]
+        },
+        {
+          "rule_id": "ic-02",
+          "jp": "現金／カード／オート／物販",
+          "jp_evidence_kind": "Mobile PASMO 官方種別表",
+          "meaning": "分現金充值、信用卡充值、自動充值、購物。使用日、SF 餘額同扣減區間分開；充值唔係鐵路乘車，餘額唔係單程車資。",
+          "passenger_action": "先按種別再抽日期及可見金額；唔替充值／購物造方向，唔將餘額填票價。",
+          "source_urls": [
+            "https://www.pasmo.co.jp/mobile-and/use/money/history/"
+          ]
+        },
+        {
+          "rule_id": "ic-03",
+          "jp": "ご利用明細書（領収書）／チャージ（入金）",
+          "jp_evidence_kind": "官方功能用語，唔保證每紙本固定標題",
+          "meaning": "Mobile PASMO 提供充值／定期購買收據；證明交易唔等同某程乘車或入閘用途。",
+          "passenger_action": "Android 會員網站選付款種別／處理日顯示印刷；可發行處理日起一年內。現金充值收據付款時向店、機或 ATM 領，網站唔補顯示。",
+          "source_urls": [
+            "https://support.mobile.pasmo.jp/faq/show/164?site_domain=default"
+          ]
+        },
+        {
+          "rule_id": "ic-04",
+          "jp": "履歴表示・印字／残額履歴",
+          "jp_evidence_kind": "官方服務用語",
+          "meaning": "Suica 卡式跨部分地區可只印營運商唔印站；詳細站名喺使用地區查印。卡式顯示最近最多 20 件，印最近最多 100 件，超過 26 星期唔可印。Mobile PASMO 定期區間內乘降唔顯示；缺項唔證明冇乘車。",
+          "passenger_action": "補站名到使用地區查；乘 Mobile PASMO 穩妥拍端末 IC 讀取部，唔出示履歷／收據替代。",
+          "source_urls": [
+            "https://www.jreast.co.jp/suica/ic/use/record/index.html/",
+            "https://www.pasmo.co.jp/mobile-and/use/money/history/",
+            "https://www.pasmo.co.jp/mobile-and/use/train/"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "PASMO：残額履歴やご利用明細等の確認",
+          "url": "https://www.pasmo.co.jp/mobile-and/use/money/history/",
+          "evidence": "專家讀正文及種別表；入、出、＊入、現金、カード、オート、物販；定期乘降不顯示。"
+        },
+        {
+          "title": "Mobile PASMO：チャージ（入金）や定期券購入の領収書、定期券の払戻計算書がほしい。",
+          "url": "https://support.mobile.pasmo.jp/faq/show/164?site_domain=default",
+          "evidence": "Android FAQ 2026-10-07 公開；會員網站步驟、處理日起一年發行、現金充值付款時領收據。"
+        },
+        {
+          "title": "JR 東日本：履歴表示・印字、残額表示",
+          "url": "https://www.jreast.co.jp/suica/ic/use/record/index.html/",
+          "evidence": "顯示20／印100件，26星期；跨部分 IC 區只印公司名，詳細站名使用地區印字。"
+        },
+        {
+          "title": "PASMO：鉄道でのご利用",
+          "url": "https://www.pasmo.co.jp/mobile-and/use/train/",
+          "evidence": "端末拍 IC 部；不足可能扣不同路徑車資或影響下次使用。"
+        },
+        {
+          "title": "JR 東日本 Welcome Suica Mobile：I would like to check or print my usage history.",
+          "url": "https://apfaq.mobilesuica.com/faq/show/6922?site_domain=wsm",
+          "evidence": "英文交叉核對入、出、＊入、現金、物販；日文履歷無付款細項，細項看交易時收據。"
+        }
+      ]
+    },
+    {
+      "family_id": "other",
+      "name": "入場券、精算券、整理券／乘車站證明等非普通車票",
+      "applicability": "JR 東日本入場／指定ワンマン流程、京急精算、越前鐵道紙票無人站指引，各自適用。",
+      "gaps": "日文係官方票種名，未逐字核對清晰實票起訖或欄位版式。實際資格按完整票面、公司及情境確認；歷史票唔按現行頁自動判有效。",
+      "rules": [
+        {
+          "rule_id": "other-01",
+          "jp": "入場券",
+          "jp_evidence_kind": "官方票種名稱，未核實實票印字",
+          "meaning": "入場用途；單站名唔補起訖，唔當乘車憑證。JR 東日本由發售時刻起兩小時。",
+          "passenger_action": "唔用搭車；搭車另付車資。查發售時刻，超時向職員按每兩小時加收入場費。",
+          "source_urls": [
+            "https://www.jreast.co.jp/kippu/18.html"
+          ]
+        },
+        {
+          "rule_id": "other-02",
+          "jp": "精算券",
+          "jp_evidence_kind": "京急官方補費後出閘票種名稱",
+          "meaning": "只記可見站名／金額／日期；補費金額唔倒推全程車資，版式唔表示新一程乘車權。",
+          "passenger_action": "京急紙票放原票入精算機付畫面額，發精算券投入閘機出閘；IC 不足按指引充值再拍卡出閘。",
+          "source_urls": [
+            "https://keikyufaq.fastcloud.jp/fa/keikyucall/web/knowledge361.html"
+          ]
+        },
+        {
+          "rule_id": "other-03",
+          "jp": "整理券",
+          "jp_evidence_kind": "越前鐵道官方名稱",
+          "meaning": "整理券同乘車券分開，有定期／回數紙票亦要拎。數字原樣保留，唔自動當車資、座位／目的地；整理券唔證明已付款。",
+          "passenger_action": "越前無人站／無人時段按指示首車最前門上車拎券。冇乘車券落車交車資連整理券畀司機；有票按指引交票。",
+          "source_urls": [
+            "https://www.echizen-tetudo.co.jp/guide/notice.html"
+          ]
+        },
+        {
+          "rule_id": "other-04",
+          "jp": "乗車駅証明書",
+          "jp_evidence_kind": "JR 東日本官方上車站證明名稱",
+          "meaning": "可讀站名保留作上車站，唔補落站、已付額或有效全程；付款用途同普通票唔同。",
+          "passenger_action": "指定ワンマン按指引站機拎證明或車內拎整理券；無職員落站連車資投指定運賃箱，有職員交職員。方式按站／時段有差異。",
+          "source_urls": [
+            "https://www.jreast.co.jp/railway/onemancar/"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "JR東日本｜きっぷあれこれ：入場券",
+          "url": "https://www.jreast.co.jp/kippu/18.html",
+          "evidence": "不可乘車，另付車資；發售起兩小時，超時每兩小時加收入場費。"
+        },
+        {
+          "title": "京急電鉄FAQ｜自動精算機での精算方法",
+          "url": "https://keikyufaq.fastcloud.jp/fa/keikyucall/web/knowledge361.html",
+          "evidence": "2025-03-09 更新；紙票補費精算券投閘，IC 增值拍卡出閘。"
+        },
+        {
+          "title": "えちぜん鉄道｜乗り方降り方・注意事項",
+          "url": "https://www.echizen-tetudo.co.jp/guide/notice.html",
+          "evidence": "無人站／時段紙票、定期／回數均拎整理券；無票交車資連整理券。"
+        },
+        {
+          "title": "JR東日本｜ワンマン列車のご利用方法について",
+          "url": "https://www.jreast.co.jp/railway/onemancar/",
+          "evidence": "上車證明／整理券領取、無職員落車交證明連車資；站／時段可能不同。"
+        }
+      ]
+    },
+    {
+      "family_id": "digital",
+      "name": "QR／手機數碼乘車券（地方／私鐵；包括數碼企劃券）",
+      "applicability": "南海、西武及近鐵所引數碼服務；多人、閘機及啟用流程按營運商／產品。西武閘機資料標示 2026-09-15。",
+      "gaps": "未核實清晰上落站官方票樣，冇新增落車欄名。日文介面／Q&A 項目唔冒充紙票印字。單圖唔驗動畫、啟用、全部票頁或後端狀態。",
+      "rules": [
+        {
+          "rule_id": "digital-01",
+          "jp": "QRコード／二次元バーコード",
+          "jp_evidence_kind": "官方數碼指引用語",
+          "meaning": "單見碼圖只記線索，唔確認票種、區間或現時效力。南海、西武唔接受截圖；西武亦唔接受打印。近鐵英文指引亦要求當日啟用及唔用 QR 截圖入出閘。",
+          "passenger_action": "打開原服務即時票畫面，唔用相片／打印替代；南海要連網及關深色模式。",
+          "source_urls": [
+            "https://www.faq.nankai.co.jp/394",
+            "https://www.seiburailway.jp/railway/ticket/specialticket/digitalticket/",
+            "https://www.kintetsu.co.jp/foreign/english/ticket/eticket.html"
+          ]
+        },
+        {
+          "rule_id": "digital-02",
+          "jp": "利用開始前／利用中／利用中のチケット",
+          "jp_evidence_kind": "西武官方介面文字",
+          "meaning": "啟用前／中分開記；靜圖利用中唔確認現場狀態。",
+          "passenger_action": "西武按使う → このチケットの利用を開始する → OK，再顯示利用中のチケット；支援閘掃碼，其他閘交職員完整畫面。",
+          "source_urls": [
+            "https://www.seiburailway.jp/railway/ticket/specialticket/digitalticket/"
+          ]
+        },
+        {
+          "rule_id": "digital-03",
+          "jp": "利用者全員分／1名分ずつQRコードを表示",
+          "jp_evidence_kind": "西武官方多人流程文字",
+          "meaning": "一機多票有票種例外；單一碼／截圖唔推整組人數。",
+          "passenger_action": "西武一機多人逐人顯票，全部利用中畫面交職員，唔用自動閘；其他公司跟各自流程。",
+          "source_urls": [
+            "https://www.seiburailway.jp/railway/ticket/specialticket/digitalticket/"
+          ]
+        },
+        {
+          "rule_id": "digital-04",
+          "jp": "デジタル企画乗車券／利用日／発駅／チケット種類",
+          "jp_evidence_kind": "西武 Q&A 產品及購買資料項，未核實票面欄名",
+          "meaning": "只抽可見日、站、完整票名；発駅唔當落站，企劃券唔推全線任搭。",
+          "passenger_action": "開完整詳情核對區間／有效期；改票、退款、振替輸送按該票約款。",
+          "source_urls": [
+            "https://www.seiburailway.jp/railway/ticket/specialticket/digitalticket/"
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "南海デジタルきっぷの二次元バーコードを改札機にかざしても反応しない",
+          "url": "https://www.faq.nankai.co.jp/394",
+          "evidence": "官方 FAQ：連網顯碼、不可截圖、解除深色模式。"
+        },
+        {
+          "title": "西武鉄道：デジタル企画乗車券について（Q&A・端末設置箇所等）",
+          "url": "https://www.seiburailway.jp/railway/ticket/specialticket/digitalticket/",
+          "evidence": "啟用介面、QR 加動畫、截圖／打印限制、一機多人職員逐票、有效期／約款；閘機資料 2026-09-15。"
+        },
+        {
+          "title": "Kintetsu：How to use the digital ticket",
+          "url": "https://www.kintetsu.co.jp/foreign/english/ticket/eticket.html",
+          "evidence": "當日 Activate Tickets；QR 截圖不可入出閘；裝置／瀏覽器條件。"
+        }
+      ]
+    }
+  ],
+  "illustrative_examples": [
+    {
+      "example_id": "example-01",
+      "label": "示意，唔係實票或官方票面轉錄",
+      "scenario": "金額式短途票讀到出發站及金額，但冇目的站。",
+      "suggested_representation": {
+        "family_id": "base",
+        "segments": [
+          {
+            "from": "原票可讀站名",
+            "to": null
+          }
+        ],
+        "read_status": "not_shown",
+        "ride_status": "unverified"
+      },
+      "expected_handling": "目的站由乘客另提供，再核對所需票價；唔由金額補唯一站。",
+      "related_rule_ids": [
+        "base-01",
+        "metro-01"
+      ]
+    },
+    {
+      "example_id": "example-02",
+      "label": "示意，唔係實票或官方票面轉錄",
+      "scenario": "基本車費區間同特急上落站唔同，手上係兩張紙票。",
+      "suggested_representation": {
+        "documents": [
+          {
+            "document_id": "local-A",
+            "document_kind": "ticket",
+            "entitlements": [
+              "basic_fare"
+            ]
+          },
+          {
+            "document_id": "local-B",
+            "document_kind": "ticket",
+            "entitlements": [
+              "limited_express",
+              "reserved_seat"
+            ]
+          }
+        ],
+        "ride_status": "unverified"
+      },
+      "expected_handling": "逐權益記區間及日期；配對兩文件。相同內容合印一張時保留多項權益，唔要求兩文件。",
+      "related_rule_ids": [
+        "shinkansen-01",
+        "shinkansen-03",
+        "private-01"
+      ]
+    },
+    {
+      "example_id": "example-03",
+      "label": "示意，唔係實票或官方票面轉錄",
+      "scenario": "票上有市內端點。",
+      "suggested_representation": {
+        "family_id": "zone",
+        "travel_area": {
+          "endpoint_name": "原票可讀市內名稱",
+          "scope_source": "https://railway.jr-central.co.jp/ticket-rule/rule21.html"
+        },
+        "ride_status": "unverified"
+      },
+      "expected_handling": "記區域唔換成中心站；乘客提供今次適用 JR 站，端點區域出閘先確認。",
+      "related_rule_ids": [
+        "zone-01",
+        "zone-03"
+      ]
+    },
+    {
+      "example_id": "example-04",
+      "label": "示意，唔係實票或官方票面轉錄",
+      "scenario": "EXご利用票有列車及座位，但乘車方式未明。",
+      "suggested_representation": {
+        "family_id": "smart",
+        "document_kind": "seat_information",
+        "entitlement_document_links": [
+          {
+            "relation": "describes_reservation"
+          }
+        ],
+        "ride_status": "unverified"
+      },
+      "expected_handling": "核對指定 IC／對應乘客 QR；唔將座席憑條投入閘機。",
+      "related_rule_ids": [
+        "smart-01"
+      ]
+    },
+    {
+      "example_id": "example-05",
+      "label": "示意，唔係實票或官方票面轉錄",
+      "scenario": "定期券可讀兩端站，乘客今次反向搭。",
+      "suggested_representation": {
+        "family_id": "commute",
+        "segments": [
+          {
+            "endpoint_a": "原票站 A",
+            "endpoint_b": "原票站 B",
+            "route_raw": null
+          }
+        ],
+        "journey": {
+          "from": "原票站 B",
+          "to": "原票站 A"
+        },
+        "ride_status": "unverified"
+      },
+      "expected_handling": "區間同今次方向分開；確認登錄經路及有效期，唔補最短路。",
+      "related_rule_ids": [
+        "commute-02",
+        "commute-03"
+      ]
+    },
+    {
+      "example_id": "example-06",
+      "label": "示意，唔係實票或官方票面轉錄",
+      "scenario": "PASMO 履歷讀到現金及一個金額。",
+      "suggested_representation": {
+        "family_id": "ic",
+        "document_kind": "usage_history",
+        "amounts": [
+          {
+            "value": null,
+            "role": "unknown"
+          }
+        ],
+        "segments": [],
+        "ride_status": "unverified"
+      },
+      "expected_handling": "先識別充值種別，再核對金額係充值額定 SF 餘額；唔生成乘車方向。",
+      "related_rule_ids": [
+        "ic-02"
+      ]
+    },
+    {
+      "example_id": "example-07",
+      "label": "示意，唔係實票或官方票面轉錄",
+      "scenario": "手機截圖見 QR 同利用中。",
+      "suggested_representation": {
+        "family_id": "digital",
+        "medium": "screenshot",
+        "raw_text": "利用中",
+        "ride_status": "unverified",
+        "verification_needed": [
+          "打開原服務即時完整票面",
+          "核對產品及啟用狀態"
+        ]
+      },
+      "expected_handling": "保留介面線索，按所引西武流程開即時畫面；唔用截圖入閘。",
+      "related_rule_ids": [
+        "digital-01",
+        "digital-02"
+      ]
+    },
+    {
+      "example_id": "example-08",
+      "label": "示意，唔係實票或官方票面轉錄",
+      "scenario": "周遊券同一張指定席券一齊掃描。",
+      "suggested_representation": {
+        "documents": [
+          {
+            "document_id": "local-pass",
+            "document_kind": "pass",
+            "travel_area": {
+              "product_scope": "按完整產品官方範圍"
+            }
+          },
+          {
+            "document_id": "local-seat",
+            "document_kind": "ticket",
+            "entitlements": [
+              "reserved_seat"
+            ],
+            "train": null,
+            "car": null,
+            "seat": null
+          }
+        ],
+        "ride_status": "unverified"
+      },
+      "expected_handling": "周遊範圍同該班車站分開；指定席資料讀唔清就留未知，入閘方式按該 PASS。",
+      "related_rule_ids": [
+        "pass-01",
+        "pass-03",
+        "pass-04"
+      ]
+    }
+  ],
+  "global_gaps": [
+    "coverage 只係指定家族嘅研究參考，唔係全日本票券普查。",
+    "專家 missing units 為空，唔代表所有實票版式都有清晰樣本或已逐字驗圖。",
+    "OCR 靜態文字唔確認票券真偽、已更改／退款、IC 內部狀態、即時動畫、持有人資格或法律有效性。",
+    "缺日期、時刻、列車、座位或目的站要保留未知；需要時由原票、最新官方產品條件或職員補核對。",
+    "機讀格式係資料整理建議，唔保證任何規則已接駁或部署。"
+  ]
+}

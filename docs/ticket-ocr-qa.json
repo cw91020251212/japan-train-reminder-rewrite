@@ -1,0 +1,526 @@
+{
+  "date": "2026-12-09",
+  "baseline_commit": "1ced06c864376ac8b941da008b522bfbc2b2a51f",
+  "candidate_files_sha256": {
+    "route-map/ticket-parser.js": "1f0a1b3dde25a825522310bd345ef88bcc31653c093f59dc7dd1054fcf4b6e46",
+    "ticket-review.js": "9c82783ea554c9f6d91183fdf0ebf103e37ec5617e4d74697a8ec9afffefab2f",
+    "index.html": "41efc3428cd86f6932f5f7b5cadbd8c6814b6bc47d4bf45ef95edd0b8e6e3d9d",
+    "_next/static/chunks/939.c9a841142fc53931.js": "bcf470f60781aa1d9ffb604ce88713b5fa0d13dd7cb74a0d115afccbbee6d2fd",
+    "_next/static/chunks/app/page-26001aa893165ba5-lite-map-v1.js": "46df3d75c04de3200515bba81f5a485684f25e9a968df0921b520f2a8fb41a22",
+    "route-map/photo-ocr-engine.js": "e789170f3568a81d3c1dbbebc5cb26be45d43a52442f6540c4a897a66e742426"
+  },
+  "scope": "Chromium、合成日文票圖、同一套本機辨認模型；唔係實票樣本或旅客準確率。",
+  "positive_image_summary": {
+    "total": 6,
+    "old_correct_pair": 2,
+    "draft_pair_then_confirm": 3,
+    "passenger_direction_choice": 3
+  },
+  "results": [
+    {
+      "case": "low-contrast",
+      "fixture_sha256": "06a29608fff057d5fc0aac95dc974c6e11c616aceba5567a8e066323d674180e",
+      "baseline_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "endpoints_after_review": [
+        "東京",
+        "横浜"
+      ],
+      "mode": "manual-direction-assisted",
+      "raw_ocr_baseline": "乗車券 普通列車\n東京 → 横浜\n経由：東海道線\n12月9日 10:30発\n普通  自由席\nTEST ONLY · SYNTHETIC QA IMAGE · NOTVALID FOR TRAVEL",
+      "raw_ocr_candidate": "乗車券 普通列車\n東京 7 横浜\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTESTONLY·SYNTHETIC OAIMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.182,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "both_direction_choices": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "rotated",
+      "fixture_sha256": "1ce5f0d1ee0a3f3a7cf33aedfb6c0f3ba840f097db088cdefa4ca6af0b64efeb",
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "endpoints_after_review": [
+        "東京",
+        "横浜"
+      ],
+      "mode": "manual-direction-assisted",
+      "raw_ocr_baseline": "乗車券 普通列車 横浜\n東京\n経由：東海道線 1030\n 普通 自由席",
+      "raw_ocr_candidate": "乗車券 普通列車 横浜\n東京\n経由：東海道線\n 12月9日 自由席 10:30発\n普通",
+      "candidate_ocr_seconds": 5.482,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "both_direction_choices": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "normal",
+      "fixture_sha256": "ca88b69aa31a49f00de6b00ec81b46bb6500f834e2a29f25d261d4308c4252f1",
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "endpoints_after_review": [
+        "東京",
+        "横浜"
+      ],
+      "mode": "manual-direction-assisted",
+      "raw_ocr_baseline": "乗車券 普通列車\n東京 横浜\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTEST ONLY · SYNTHETIC QA IMAGE· NOTVALID FOR TRAVEL",
+      "raw_ocr_candidate": "乗車券 普通列車\n東京 横浜\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTEST ONLY.SYNTHETIC OATMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.155,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "both_direction_choices": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "normal-labeled",
+      "fixture_sha256": "d6358b1013316d52de6236fedc038f37cacb2754f7f1d350ac0b7bb6c08b948c",
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "endpoints_after_review": [
+        "東京",
+        "横浜"
+      ],
+      "mode": "explicit-confirmation",
+      "raw_ocr_baseline": "乗車券 普通列車\n東京発 横浜着\n経由：東海道線\n12月9日 10:30 発\n普通 自由席\nTEST ONLY · SYNTHETIC QA IMAGE· NOTVALID FOR TRAVEL",
+      "raw_ocr_candidate": "乗車券 普通列車\n東京発 横浜着\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTEST ONLY·SYNTHETIC OAIMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.385,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "normal-fields",
+      "fixture_sha256": "885b12602dcddfa33e9a9f3a3b79ea32b1aa7bd43d059ab861a164cc34051fc1",
+      "baseline_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "endpoints_after_review": [
+        "東京",
+        "横浜"
+      ],
+      "mode": "explicit-confirmation",
+      "raw_ocr_baseline": "乗車券 普通列車\n出発駅：東京\n到着駅：横浜\n経由：東海道線\n12月9日  10:30発\n普通 自由席\nTEST ONLY·SYNTHETIC OA IMAGE·NOT VALID FOR TRAVEL",
+      "raw_ocr_candidate": "乗車券 普通列車\n出発駅：東京\n到着駅：横浜\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTEST ONLY.SYNTHETIC QA IMAGE·NOT VALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.608,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "small",
+      "fixture_sha256": "4bfe3b60067b96a83dce8dd16cb87477d4847cdaa724e0fb46ac4d68f98f7419",
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "endpoints_after_review": [
+        "東京",
+        "横浜"
+      ],
+      "mode": "explicit-confirmation",
+      "raw_ocr_baseline": "乘車券 普通列率\n東京 2 横浜\n経由：来海道線\n12月9日 10:30発\n普通自由席\nEONY-SNTH OAMC-MOTNOFOTAAL",
+      "raw_ocr_candidate": "乘車券 普通列率\n東京 → 横浜\n经由：来海道\n12月9日 10:30発\n普通  自由席\nTESE CA - SYNTH TC QAW NCE - MOTWA D FCR T AAM[L",
+      "candidate_ocr_seconds": 3.016,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "no-match",
+      "fixture_sha256": "ba5cd2150c93bda3041bc461b456d304d6ef0c437c2c833020a4110fdf2e7f9a",
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        null,
+        null
+      ],
+      "endpoints_after_review": [
+        null,
+        null
+      ],
+      "mode": "review-only",
+      "raw_ocr_baseline": "乗車券 普通列車\n虹の村 星の町\n経由：架空線\n12月9日 10:30発\n普通 自由席\nTEST ONLY · SYNTHETIC QA IMAGE· NOTVALID FOR TRAVEL",
+      "raw_ocr_candidate": "乗車券 普通列車\n虹の村 星の町\n経由：架空線\n12月9日 10:30発\n普通 自由席\nTEST ONLY.SYNTHETIC OATMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.127,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "original_fallback_accessible": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "unreadable",
+      "fixture_sha256": "11007d6b19fbeaa619b4908139519e3f5d3273099d7879af5b546f5393b1d4ee",
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        null,
+        null
+      ],
+      "endpoints_after_review": [
+        null,
+        null
+      ],
+      "mode": "review-only",
+      "raw_ocr_baseline": "（沒有辨認到文字）",
+      "raw_ocr_candidate": null,
+      "candidate_ocr_seconds": 5.534,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "original_fallback_accessible": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "amount-only",
+      "fixture_sha256": "0503d409df0c674a7d4826373d3a17cddad4dabd98d4585d2d244107dd2f52e5",
+      "baseline_endpoints": [
+        "東京",
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        "東京",
+        null
+      ],
+      "endpoints_after_review": [
+        "東京",
+        null
+      ],
+      "mode": "explicit-confirmation",
+      "raw_ocr_baseline": "乗車券\n東京→230円区間\n大人1名\n発行駅：横浜\n普通列車\nTEST ONLY. SYNTHETIC OA IMAGE · NOTVALID FOR TRAVEL",
+      "raw_ocr_candidate": "乗車券\n東京→230円区間\n大人 1名\n発行駅：横浜\n普通列車\nTEST ONLY·SYNTHETIC OAIMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 4.971,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "no_concrete_route": true,
+        "original_fallback_accessible": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "admission",
+      "fixture_sha256": "c5f14cac05b628b92c6bfd8f3783d50a246f6b0b1bed94c8641da2bdee9ef3ea",
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        null,
+        null
+      ],
+      "endpoints_after_review": [
+        null,
+        null
+      ],
+      "mode": "review-only",
+      "raw_ocr_baseline": "入場券\n東京駅\n発売駅：横浜\n列車には乗車できません\n当日限り有効\nTEST ONLY · SYNTHETIC QA IMAGE· NOTVALID FOR TRAVEL",
+      "raw_ocr_candidate": "入場券\n東京駅\n発売駅：横浜\n列車には乗車できません\n当日限り有効\nTEST ONLY.SYNTHETIC OATMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.204,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "no_concrete_route": true,
+        "original_fallback_accessible": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "cancel-retry",
+      "fixture_sha256": "ca88b69aa31a49f00de6b00ec81b46bb6500f834e2a29f25d261d4308c4252f1",
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "endpoints_after_review": [
+        "東京",
+        "横浜"
+      ],
+      "mode": "manual-direction-assisted",
+      "raw_ocr_baseline": "乗車券 普通列車\n東京 横浜\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTEST ONLY · SYNTHETIC QA IMAGE· NOTVALID FOR TRAVEL",
+      "raw_ocr_candidate": "乗車券 普通列車\n東京 横浜\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTEST ONLY.SYNTHETIC OATMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.121,
+      "checks": {
+        "cancel_restores_controls": true,
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "both_direction_choices": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "invalid-file",
+      "fixture_sha256": null,
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": null,
+      "endpoints_after_review": [
+        null,
+        null
+      ],
+      "mode": "automatic-original-baseline",
+      "raw_ocr_baseline": null,
+      "raw_ocr_candidate": null,
+      "candidate_ocr_seconds": 1.498,
+      "checks": {
+        "controls_restored": true,
+        "file_cleared": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "original_fallback_accessible": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "corrupt-image",
+      "fixture_sha256": null,
+      "baseline_endpoints": [
+        null,
+        null
+      ],
+      "baseline_outcome_available": true,
+      "expected_endpoints": null,
+      "endpoints_after_review": [
+        null,
+        null
+      ],
+      "mode": "automatic-original-baseline",
+      "raw_ocr_baseline": null,
+      "raw_ocr_candidate": null,
+      "candidate_ocr_seconds": 1.252,
+      "checks": {
+        "controls_restored": true,
+        "file_cleared": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "original_fallback_accessible": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "direction-reverse",
+      "fixture_sha256": "ca88b69aa31a49f00de6b00ec81b46bb6500f834e2a29f25d261d4308c4252f1",
+      "baseline_endpoints": null,
+      "baseline_outcome_available": false,
+      "expected_endpoints": [
+        "横浜",
+        "東京"
+      ],
+      "endpoints_after_review": [
+        "横浜",
+        "東京"
+      ],
+      "mode": "manual-direction-assisted",
+      "raw_ocr_baseline": null,
+      "raw_ocr_candidate": "乗車券 普通列車\n東京 横浜\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTEST ONLY.SYNTHETIC OATMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.262,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "both_direction_choices": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    },
+    {
+      "case": "camera-normal",
+      "fixture_sha256": "ca88b69aa31a49f00de6b00ec81b46bb6500f834e2a29f25d261d4308c4252f1",
+      "baseline_endpoints": null,
+      "baseline_outcome_available": false,
+      "expected_endpoints": [
+        "東京",
+        "横浜"
+      ],
+      "endpoints_after_review": [
+        "東京",
+        "横浜"
+      ],
+      "mode": "manual-direction-assisted",
+      "raw_ocr_baseline": null,
+      "raw_ocr_candidate": "乗車券 普通列車\n東京 横浜\n経由：東海道線\n12月9日 10:30発\n普通 自由席\nTEST ONLY.SYNTHETIC OATMAGE·NOTVALID FOR TRAVEL",
+      "candidate_ocr_seconds": 5.185,
+      "checks": {
+        "valid_image_completed_review": true,
+        "no_caught_pipeline_error": true,
+        "review_before_apply": true,
+        "both_direction_choices": true,
+        "controls_restored": true,
+        "file_cleared": true,
+        "endpoint_pair_correct": true,
+        "no_automatic_gps": true,
+        "no_page_errors": true,
+        "ocr_assets_same_origin": true,
+        "no_upload_requests": true
+      },
+      "passed": true
+    }
+  ]
+}

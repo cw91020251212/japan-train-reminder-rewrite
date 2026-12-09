@@ -20,6 +20,7 @@
   let onSelectRoute = () => {};
   let busy = false;
   let workerPromise = null;
+  let enginePromise = null;
 
   const asText = (value) => value == null ? '' : String(value);
   const normalize = (value) => asText(value)
@@ -32,19 +33,38 @@
     ui.status.textContent = message;
   }
 
+  function loadScript(path, available) {
+    if (available()) return Promise.resolve(available());
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      const finish = (error) => {
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        if (error) { script.remove(); reject(error); }
+        else resolve(available());
+      };
+      const timer = setTimeout(() => finish(new Error('本機 OCR 程式載入逾時，請檢查網絡後再試。')), 25000);
+      script.src = publicAsset(path);
+      script.async = true;
+      script.onload = () => finish(available() ? null : new Error('本機 OCR 程式未能啟動。'));
+      script.onerror = () => finish(new Error('無法載入本機 OCR 程式庫。'));
+      document.head.append(script);
+    });
+  }
+
+  function loadEngine() {
+    if (window.RailPhotoOCR) return Promise.resolve(window.RailPhotoOCR);
+    if (!enginePromise) {
+      enginePromise = loadScript('route-map/photo-ocr-engine.js?v=20261209-ocr1', () => window.RailPhotoOCR)
+        .catch((error) => { enginePromise = null; throw error; });
+    }
+    return enginePromise;
+  }
+
   function loadTesseract() {
     if (window.Tesseract?.createWorker) return Promise.resolve(window.Tesseract);
     if (workerPromise) return workerPromise;
-    workerPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = publicAsset('tesseract/tesseract.min.js');
-      script.async = true;
-      script.onload = () => window.Tesseract?.createWorker
-        ? resolve(window.Tesseract)
-        : reject(new Error('Tesseract 程式庫未能啟動'));
-      script.onerror = () => reject(new Error('無法載入本機 OCR 程式庫'));
-      document.head.append(script);
-    }).catch((error) => {
+    workerPromise = loadScript('tesseract/tesseract.min.js', () => window.Tesseract?.createWorker && window.Tesseract).catch((error) => {
       workerPromise = null;
       throw error;
     });
@@ -93,10 +113,6 @@
       setStatus('未找到路線，請改用上方站名搜尋。');
       return;
     }
-    if (confidence < 45) {
-      setStatus('照片較模糊，請重新拍攝或搜尋站名。');
-      return;
-    }
     const visible = matches.slice(0, 60);
     visible.forEach((match) => {
       const button = document.createElement('button');
@@ -119,7 +135,8 @@
       ui.results.append(button);
     });
     const limitNote = matches.length > visible.length ? `（顯示前 ${visible.length} 條）` : '';
-    setStatus(`找到 ${matches.length} 條路線，選一條查看站序${limitNote}。`);
+    const warning = confidence < 45 ? '照片文字信心較低，請核對原圖，勿只靠候選路線。' : '';
+    setStatus(`${warning}找到 ${matches.length} 條候選路線，選一條查看站序${limitNote}。`);
   }
 
   async function recognize(file) {
@@ -139,22 +156,25 @@
     ui.rawDetails.hidden = true;
     setStatus('正在此裝置辨識日文路線圖；相片不會上傳或保存。首次載入辨識程式和日文模型可能要等一會。');
     let worker;
+    let image;
     try {
+      const engine = await loadEngine();
+      image = await engine.bounded(engine.prepare(file), 30000, (late) => { late.width = late.height = 1; });
       const tesseract = await loadTesseract();
-      worker = await tesseract.createWorker('jpn', 1, {
+      worker = await engine.bounded(tesseract.createWorker('jpn', 1, {
         workerPath: publicAsset('tesseract/worker.min.js'),
-        corePath: publicAsset('tesseract/tesseract-core-simd-lstm.wasm.js'),
+        corePath: publicAsset('tesseract/'),
         langPath: publicAsset('tessdata/'),
         gzip: true,
         cacheMethod: 'none',
-      });
+      }), 60000, (late) => late.terminate());
       if (tesseract.PSM?.SPARSE_TEXT) {
-        await worker.setParameters({
+        await engine.bounded(worker.setParameters({
           tessedit_pageseg_mode: tesseract.PSM.SPARSE_TEXT,
           user_defined_dpi: '300',
-        });
+        }), 5000);
       }
-      const result = await worker.recognize(file);
+      const result = await engine.bounded(worker.recognize(image), 60000);
       const text = result?.data?.text || '';
       const confidence = Math.max(0, Math.min(100, Math.round(Number(result?.data?.confidence) || 0)));
       ui.rawText.textContent = text || '沒有讀到文字。';
@@ -164,6 +184,7 @@
       const message = error instanceof Error ? error.message : '未知錯誤';
       setStatus(`照片辨識未能完成（${message}）。相片沒有上傳；請改用文字搜尋或公司／路線篩選。`);
     } finally {
+      if (image) image.width = image.height = 1;
       if (worker) {
         try { await worker.terminate(); } catch { /* The worker may already have stopped. */ }
       }

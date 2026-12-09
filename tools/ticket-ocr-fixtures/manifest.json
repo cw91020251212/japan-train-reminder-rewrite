@@ -1,0 +1,168 @@
+{
+  "provenance": "Reproducible synthetic QA-only images; no real ticket or private data. Normal fixture is representative neutral typography, not an authentic JR facsimile. Negative no-match names are fictional. White unreadable tests empty-image fallback.",
+  "fixtures": [
+    {
+      "name": "normal",
+      "file": "normal.png",
+      "expected_pair": [
+        "東京",
+        "横浜"
+      ],
+      "forbid_concrete_route": false,
+      "expected_text_pair": null,
+      "sha256": "ca88b69aa31a49f00de6b00ec81b46bb6500f834e2a29f25d261d4308c4252f1",
+      "size": [
+        1000,
+        537
+      ],
+      "test_only": true
+    },
+    {
+      "name": "normal-labeled",
+      "file": "normal-labeled.png",
+      "expected_pair": [
+        "東京",
+        "横浜"
+      ],
+      "forbid_concrete_route": false,
+      "expected_text_pair": null,
+      "sha256": "d6358b1013316d52de6236fedc038f37cacb2754f7f1d350ac0b7bb6c08b948c",
+      "size": [
+        1000,
+        537
+      ],
+      "test_only": true
+    },
+    {
+      "name": "normal-fields",
+      "file": "normal-fields.png",
+      "expected_pair": [
+        "東京",
+        "横浜"
+      ],
+      "forbid_concrete_route": false,
+      "expected_text_pair": null,
+      "sha256": "885b12602dcddfa33e9a9f3a3b79ea32b1aa7bd43d059ab861a164cc34051fc1",
+      "size": [
+        1000,
+        602
+      ],
+      "test_only": true
+    },
+    {
+      "name": "low-contrast",
+      "file": "low-contrast.png",
+      "expected_pair": [
+        "東京",
+        "横浜"
+      ],
+      "forbid_concrete_route": false,
+      "expected_text_pair": null,
+      "sha256": "06a29608fff057d5fc0aac95dc974c6e11c616aceba5567a8e066323d674180e",
+      "size": [
+        1000,
+        537
+      ],
+      "test_only": true
+    },
+    {
+      "name": "rotated",
+      "file": "rotated.png",
+      "expected_pair": [
+        "東京",
+        "横浜"
+      ],
+      "forbid_concrete_route": false,
+      "expected_text_pair": null,
+      "sha256": "1ce5f0d1ee0a3f3a7cf33aedfb6c0f3ba840f097db088cdefa4ca6af0b64efeb",
+      "size": [
+        1090,
+        735
+      ],
+      "test_only": true
+    },
+    {
+      "name": "small",
+      "file": "small.png",
+      "expected_pair": [
+        "東京",
+        "横浜"
+      ],
+      "forbid_concrete_route": false,
+      "expected_text_pair": null,
+      "sha256": "4bfe3b60067b96a83dce8dd16cb87477d4847cdaa724e0fb46ac4d68f98f7419",
+      "size": [
+        250,
+        134
+      ],
+      "test_only": true
+    },
+    {
+      "name": "no-match",
+      "file": "no-match.png",
+      "expected_pair": [
+        null,
+        null
+      ],
+      "forbid_concrete_route": false,
+      "expected_text_pair": [
+        "虹の村",
+        "星の町"
+      ],
+      "sha256": "ba5cd2150c93bda3041bc461b456d304d6ef0c437c2c833020a4110fdf2e7f9a",
+      "size": [
+        1000,
+        537
+      ],
+      "test_only": true
+    },
+    {
+      "name": "unreadable",
+      "file": "unreadable.png",
+      "expected_pair": [
+        null,
+        null
+      ],
+      "forbid_concrete_route": false,
+      "expected_text_pair": null,
+      "sha256": "11007d6b19fbeaa619b4908139519e3f5d3273099d7879af5b546f5393b1d4ee",
+      "size": [
+        1000,
+        600
+      ],
+      "test_only": true
+    },
+    {
+      "name": "amount-only",
+      "file": "amount-only.png",
+      "expected_pair": [
+        "東京",
+        null
+      ],
+      "forbid_concrete_route": true,
+      "expected_text_pair": null,
+      "sha256": "0503d409df0c674a7d4826373d3a17cddad4dabd98d4585d2d244107dd2f52e5",
+      "size": [
+        1000,
+        537
+      ],
+      "test_only": true
+    },
+    {
+      "name": "admission",
+      "file": "admission.png",
+      "expected_pair": [
+        null,
+        null
+      ],
+      "forbid_concrete_route": true,
+      "expected_text_pair": null,
+      "sha256": "c5f14cac05b628b92c6bfd8f3783d50a246f6b0b1bed94c8641da2bdee9ef3ea",
+      "size": [
+        1000,
+        537
+      ],
+      "test_only": true
+    }
+  ]
+}

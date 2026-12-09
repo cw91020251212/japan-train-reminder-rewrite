@@ -1,0 +1,12 @@
+/* Ticket review is only shown after local OCR; the map remains the default. */
+.app .jtr-ticket-review{margin:.5rem .65rem 1rem;padding:.8rem;border:2px solid #12665c;border-radius:14px;background:white;color:#162d42;scroll-margin-top:4rem;overflow-wrap:anywhere}
+.jtr-ticket-review h2{font-size:1.35rem;line-height:1.35;margin:0 0 .5rem}
+.jtr-ticket-review p{margin:.4rem 0 .6rem;line-height:1.5}
+.jtr-ticket-review dl{margin:.55rem 0}.jtr-ticket-review dl>div{display:grid;grid-template-columns:minmax(4em,.45fr) minmax(0,1fr);gap:.45rem;border-top:1px solid #dce5e5;padding:.4rem 0}.jtr-ticket-review dt{color:#466070}.jtr-ticket-review dd{margin:0;font-weight:700}
+.jtr-ticket-review>button{display:block;min-height:48px;width:100%;margin:.45rem 0;padding:.45rem;border:1px solid #356860;border-radius:8px;font:inherit;white-space:normal}.jtr-ticket-review>.primary{background:#086556;color:white;font-weight:750}
+.jtr-ticket-review .jtr-ticket-caution{border-left:3px solid #a26a15;padding-left:.5rem;color:#63400b}
+.jtr-ticket-review .jtr-ticket-retry{display:flex;flex-wrap:wrap;gap:.35rem}.jtr-ticket-review .jtr-ticket-retry button,.jtr-picker-ticket{min-height:44px;border:1px solid #8ca4ac;border-radius:8px;background:#f4faf9;color:#184b48;padding:.25rem .55rem;font:inherit}
+.jtr-ticket-review summary{cursor:pointer;min-height:44px;padding-top:.5rem}.jtr-ticket-review pre{white-space:pre-wrap;font:inherit;line-height:1.5;overflow-wrap:anywhere}
+.station-map-heading .jtr-picker-ticket{margin-inline-start:auto;flex:none;font-weight:700}.station-map-heading:has(.jtr-picker-ticket){gap:.3rem}.station-map-heading:has(.jtr-picker-ticket) h2{min-width:0}
+.app .home-actions:has([data-ticket-camera]){display:flex;flex-wrap:wrap;gap:.35rem}.app .home-actions:has([data-ticket-camera]) button{flex:1 1 6em;min-width:0;white-space:normal;min-height:48px}
+.jtr-ticket-directions{display:grid;gap:.4rem;margin:.6rem 0}.jtr-ticket-directions button{font:inherit;min-height:48px;border:2px solid #076655;border-radius:9px;background:#e1f4ed;color:#123e35;font-weight:750;padding:.5rem}
