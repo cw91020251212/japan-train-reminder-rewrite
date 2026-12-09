@@ -22,7 +22,7 @@ Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-rem
 
 **Gemini 網頁備援（2026-12-10）。** 日本首頁的「車票讀唔到？用 Gemini」開 Google 官方網頁。乘客自行附加已遮資料的圖片，把文字回覆貼回本站。本站不代傳相片、不使用 API 金鑰、不把貼回內容寫入持久儲存。文字由原有 parser 核對，乘客確認方向及站名後仍要選定實際路線。保留本機 OCR、地圖及香港版。兩個 Google 服務的地區、免費限制與私隱條款不同；來源、修補位置和測試方法見 [Gemini 備援交接](ticket-ocr-handoff.md#本機讀唔到用免費-gemini-網頁版)。
 
-**金額式車票及 Gemini 車資建議。** 票面金額在使用地圖後仍會保留，按選定上落車站和公司比較普通紙票價。票價不足顯示差額，站點仍可選。Gemini 指示將票面原文及有來源嘅站點查價分兩段；有本地官價時用本地車資。海鷗線全線以及大阪地鐵、東京 Metro 和 JR 東日本部分站對已入資料庫。請按[車資專項交接](ticket-fare-handoff.md)維護來源、日期及驗收。
+**金額式車票及 Gemini 車資建議（[`342894b`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/342894bac864526c992d7d8e71462fd995a03863)）。** 票面金額在使用地圖後仍會保留，按選定上落車站和公司比較普通紙票價。票價不足顯示差額，站點仍可選。Gemini 指示將票面原文及有來源嘅站點查價分兩段；有本地官價時用本地車資。海鷗線全線以及大阪地鐵、東京 Metro 和 JR 東日本部分站對已入資料庫。主功能已由 [Pages `48368337960`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48368337960) 發布。請按[車資專項交接](ticket-fare-handoff.md)維護來源、日期及驗收。
 
 ## 已重現問題與下一手優先事項
 
@@ -34,7 +34,7 @@ Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-rem
 
 ## 靜態程式修改及驗收
 
-這個 checkout 只有已編譯的日本首頁，沒有受 Git 追蹤的完整 Next.js 原始工程可供 `npm run build`。實際入口由 [`index.html`](../index.html) 載入。若修改主 bundle，先找到對應的 Python 補丁；[`tools/journey-live-feed.test.mjs`](../tools/journey-live-feed.test.mjs) 從固定提交 `68bd99b` 取原 bundle，依次重跑 `patch_live_location.py`、`patch_map_quick_access.py`、`patch_jp_map_bookmark.py`、`patch_simple_journey.py`、`patch_ticket_review.py`。每個補丁跑兩次，輸出須與倉庫內正式 bundle 完全相同。不要使用淺層 clone 做此測試，除非已取回所需的歷史。改工件時要同步核對 `index.html` 或 iframe 中引用的 `?v=`；改已預先渲染的文案時要核對 React 接管後是否一致。
+這個 checkout 只有已編譯的日本首頁，沒有受 Git 追蹤的完整 Next.js 原始工程可供 `npm run build`。實際入口由 [`index.html`](../index.html) 載入。若修改主 bundle，先找到對應的 Python 補丁；[`tools/journey-live-feed.test.mjs`](../tools/journey-live-feed.test.mjs) 從固定提交 `68bd99b` 取原 bundle，依次重跑 `patch_live_location.py`、`patch_map_quick_access.py`、`patch_jp_map_bookmark.py`、`patch_simple_journey.py`、`patch_ticket_review.py`、`patch_ticket_fare.py`。每個補丁跑兩次，輸出須與倉庫內正式 bundle 完全相同。不要使用淺層 clone 做此測試，除非已取回所需的歷史。改工件時要同步核對 `index.html` 或 iframe 中引用的 `?v=`；改已預先渲染的文案時要核對 React 接管後是否一致。
 
 先在倉庫根目錄開本機預覽，保留 GitHub Pages 子路徑，不然 Next 資源可能回 404：
 
