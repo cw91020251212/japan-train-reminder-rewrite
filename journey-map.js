@@ -26,8 +26,9 @@
   const key = j => JSON.stringify([j.key,j.legs.map(l=>[l.pathId,l.stops.map(s=>s.id)]),j.stops.map(s=>s.id)]);
   function mount(map, view, j, select, loadJSON) {
     const L = window.L, stops=j.stops, legs=j.legs, inks=legColors(legs);
-    let active=j.index, disposed=false, mode='overview', baseError=false, loaded=false, labels=[], revision=0, guideCount=0, overallCoords=[];
+    let active=j.index, disposed=false, mode='overview', baseError=false, loaded=false, revision=0, guideCount=0, overallCoords=[];
     const stopMarkers=[], boundsPoints=stops.filter(coord).map(ll), status=view.querySelector('.station-preview-status');
+    const boundsStopCount=boundsPoints.length;
     legs.forEach(l=>l.stops.filter(coord).forEach(s=>boundsPoints.push(ll(s))));
     // Independent panes ensure asynchronous geometry cannot cover station rings.
     [['journeyRailPane',420],['journeyWalkPane',425],['journeyStopPane',440]].forEach(([n,z])=>{map.createPane(n).style.zIndex=z});
@@ -42,7 +43,7 @@
       status.textContent=[!loaded?'正在讀取本程路段…':guideCount?'彩色實線係已核對鐵路線形；未有線形嘅站距用點線示意，唔代表實際路軌。':'彩色實線只畫呢程實際乘搭嘅路段。',missing?`有 ${missing} 個站未有座標，保留喺站序內。`:'',baseError?'底圖暫時未能載入；本程車站仍按座標顯示。':'','地圖標記唔代表你目前嘅位置。'].filter(Boolean).join(' ');
     }
     function markMode(next){mode=next;view.dataset.journeyMap=next;view.querySelector('[data-journey-map-fit]').setAttribute('aria-pressed',String(next==='overview'));view.querySelector('[data-station-preview-center]').setAttribute('aria-pressed',String(next==='station'));}
-    function fit(){if(disposed||!boundsPoints.length)return;markMode('overview');map.invalidateSize({pan:false}); const points=boundsPoints.concat(overallCoords);map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[27,37],paddingBottomRight:[29,57],maxZoom:15,animate:false});}
+    function fit(){if(disposed||!boundsPoints.length)return;markMode('overview');map.invalidateSize({pan:false}); const points=boundsPoints.concat(overallCoords);map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[27,37],paddingBottomRight:[29,57+(nameShelf||0)],maxZoom:15,animate:false});}
     function detail(){const p=stops[active];if(!coord(p)||disposed)return;markMode('station');map.setView(ll(p),Math.max(15,map.getZoom()||0),{animate:false});}
     const legend=view.querySelector('.journey-map-legend'), list=view.querySelector('.journey-map-stop-list'); legend.replaceChildren();list.replaceChildren();
     const custom=legs.length===1 && legs[0].stops.length>stops.length;
@@ -51,26 +52,85 @@
       const swatch=document.createElement('i');swatch.setAttribute('aria-hidden','true');const title=document.createElement('b');title.textContent=leg.line || `第 ${i+1} 段`;const endpoints=span(`${leg.stops[0].name} → ${leg.stops.at(-1).name}`);item.append(swatch,title,endpoints);legend.append(item);
     });
     const buttons=stops.map((s,i)=>{const li=document.createElement('li'),btn=document.createElement('button');btn.type='button';btn.dataset.index=i;btn.textContent=`${i+1}　${s.name}${prefix(s,i,stops.length)?' · '+prefix(s,i,stops.length):''}`;btn.addEventListener('click',()=>select(i));li.append(btn);list.append(li);return btn;});
-    function reason(i){return prefix(stops[i],i,stops.length);}
+    const boxRoot=map.getContainer(), ns='http://www.w3.org/2000/svg';
+    const overlay=document.createElement('div');overlay.className='journey-map-names';overlay.setAttribute('aria-hidden','true');
+    const leaders=document.createElementNS(ns,'svg');leaders.classList.add('journey-name-leaders');leaders.setAttribute('focusable','false');overlay.append(leaders);boxRoot.append(overlay);
+    const names=stops.map((stop,i)=>{
+      const role=i===0?'origin':i===stops.length-1?'destination':stop.role==='transfer'?'transfer':'stop';
+      const node=document.createElement('div');node.className='journey-name-card';node.dataset.journeyLabel=i;node.dataset.role=role;
+      if(role!=='stop'){const badge=span({origin:'起點',destination:'目的地',transfer:'轉車'}[role]);badge.className='journey-label-role';node.append(badge);}
+      const name=span(stop.name);name.className='journey-label-name';node.append(name);overlay.append(node);
+      const wire=document.createElementNS(ns,'line');wire.dataset.station=i;leaders.append(wire);
+      return {i,role,node,name,wire};
+    });
+    let frame=0,lastLayout='',resizeLevel=0,positionAtDraw=null,nameShelf=0;
+    // Normal journeys stay in one mobile viewport. For an unusually long trip
+    // give labels more map surface before reducing the regular-stop type size.
+    function grow(height){boxRoot.style.setProperty('--journey-label-height',Math.ceil(height)+'px');view.toggleAttribute('data-long-journey-map',height>window.innerHeight*.74);}
+    if(stops.length>28)grow(Math.min(6800,Math.ceil(stops.length/Math.max(2,Math.floor(boxRoot.clientWidth/100)))*30+130));
+    function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(()=>{frame=0;updateLabels();});}
     function updateLabels(){
-      if(disposed||!map._loaded)return;
-      labels.forEach(x=>map.removeLayer(x));labels=[];
-      const size=map.getSize(),taken=[],seen=new Set();
-      const container=map.getContainer().getBoundingClientRect();map.getContainer().querySelectorAll('.leaflet-control').forEach(el=>{const r=el.getBoundingClientRect();taken.push([{x:r.left-container.left,y:r.top-container.top,w:r.width,h:r.height}])});const fs=parseFloat(getComputedStyle(document.documentElement).fontSize)||18;
-      const stationPixels=stops.filter(coord).map(s=>map.latLngToContainerPoint(ll(s)));
-      const wanted=[active,...stops.map((s,i)=>i).filter(i=>reason(i))];
-      for(const i of wanted){if(seen.has(i)||!coord(stops[i]))continue;seen.add(i);
-        const station=stops[i],pt=map.latLngToContainerPoint(ll(station)); if(pt.x < -3 || pt.x > size.x+3 || pt.y < -3 || pt.y > size.y+3) continue;
-        const chosen=i===active, text=station.name;const cx=document.createElement('canvas').getContext('2d');cx.font=`750 ${Math.max(14,fs*.85)}px system-ui`;const w=cx.measureText(text).width+17,h=Math.max(24,fs*1.4+4);
-        const candidates=[['right',pt.x+12,pt.y-h/2],['left',pt.x-w-12,pt.y-h/2],['top',pt.x-w/2,pt.y-h-12],['bottom',pt.x-w/2,pt.y+12]];
-        const room=candidates.filter(([,x,y])=>x>=1&&x+w<=size.x-1&&y>=1&&y+h<size.y-1&&!taken.some(([a])=>x<a.x+a.w+3&&x+w>a.x-3&&y<a.y+a.h+2&&y+h>a.y-2));
-        const overlap=([,x,y])=>stationPixels.reduce((n,p)=>n+Number(p.x>=x-7&&p.x<=x+w+7&&p.y>=y-7&&p.y<=y+h+7),0);
-        const rect=room.sort((a,b)=>overlap(a)-overlap(b))[0];
-        if(!rect&&!chosen)continue;const [dir,x,y]=rect||candidates[pt.x>size.x/2?1:0];taken.push([{x,y,w,h},i]);
-        const shift=dir==='right'?[10,0]:dir==='left'?[-10,0]:dir==='top'?[0,-10]:[0,10];
-        const tip=L.tooltip({permanent:true,interactive:false,direction:dir,offset:shift,opacity:1,className:chosen?'station-preview-pin-label journey-map-focus-label':'journey-map-key-label'}).setLatLng(ll(station)).setContent(span(text)).addTo(map);labels.push(tip);
+      if(disposed||!map._loaded||!window.JTRLabelLayout)return;
+      const size=map.getSize(), width=size.x,height=size.y;if(width<10||height<10)return;
+      overlay.style.transform='';positionAtDraw=map.layerPointToContainerPoint(L.point(0,0));
+      const root=boxRoot.getBoundingClientRect(), insetX=boxRoot.clientLeft,insetY=boxRoot.clientTop;
+      const controlRects=[...boxRoot.querySelectorAll('.leaflet-control')].map(el=>{const b=el.getBoundingClientRect();return {x:b.left-root.left-insetX-2,y:b.top-root.top-insetY-2,w:b.width+4,h:b.height+4};});
+      const items=[];const refs=[];
+      for(const e of names){
+        const s=stops[e.i],p=coord(s)?map.latLngToContainerPoint(ll(s)):null, visible=!!p&&p.x>=0&&p.x<=width&&p.y>=0&&p.y<=height;
+        e.node.hidden=!visible;e.wire.style.display='none';e.node.classList.toggle('is-current',e.i===active);e.name.classList.toggle('station-preview-pin-label',e.i===active);
+        if(visible)refs.push({e,p});
       }
+      // Read sizes only after all text and role changes are committed to DOM.
+      for(const {e,p} of refs){const r=e.node.getBoundingClientRect();items.push({i:e.i,x:p.x,y:p.y,w:Math.ceil(r.width),h:Math.ceil(r.height),r:e.i===active?11:e.role==='stop'?7:9,role:e.role,active:e.i===active});}
+      const overviewShelf=!!nameShelf&&mode==='overview'&&items.length===boundsStopCount;
+      const signature=JSON.stringify([width,height,controlRects,items,resizeLevel,overviewShelf]);
+      if(signature===lastLayout){for(const {e} of refs)if(e.wire.hasAttribute('x1'))e.wire.style.display='';return;}
+      lastLayout=signature;
+      let result;
+      function shelfHeight(all){
+        let x=5,rows=0,tall=0;for(const it of all){if(x>5&&x+it.w>width-4){rows+=tall+4;x=5;tall=0;}x+=it.w+4;tall=Math.max(tall,it.h);}return rows+tall+26;
+      }
+      // Recalculate shelf dimensions on rotation or a text-size change. Only
+      // valid visible coordinates are used, never an invented station position.
+      if(overviewShelf){
+        const h=shelfHeight(items);if(Math.abs(h-nameShelf)>1){nameShelf=h;grow(Math.max(height,Math.min(width,600)+h+160));lastLayout='';requestAnimationFrame(()=>{if(!disposed){fit();schedule();}});return;}
+      }
+      if(overviewShelf){
+        // Guaranteed overflow layout: reserve a map callout shelf below all
+        // station rings, instead of deleting names that cannot be packed.
+        let x=5,y=height-nameShelf-48,rowH=0;const boxes=[];
+        for(const it of items){if(x>5&&x+it.w>width-4){x=5;y+=rowH+4;rowH=0;}
+          boxes.push({i:it.i,x,y,ax:Math.min(x+it.w,Math.max(x,it.x)),ay:y});x+=it.w+4;rowH=Math.max(rowH,it.h);}
+        result={boxes,unplaced:[]};
+      }else result=window.JTRLabelLayout.place({width,height,items,obstacles:controlRects});
+      if(result.unplaced.length&&resizeLevel<4){
+        if(!resizeLevel)overlay.classList.add('journey-names-tight');
+        else grow(height+Math.max(88,Math.ceil(result.unplaced.length/Math.max(1,Math.floor(width/95)))*34));
+        resizeLevel++;lastLayout='';schedule();
+      }else if(result.unplaced.length&&!nameShelf){
+        let x=5,rows=0,tall=0;for(const e of names){e.node.hidden=false;}
+        for(const e of names){const b=e.node.getBoundingClientRect(),w=Math.ceil(b.width),h=Math.ceil(b.height);if(x>5&&x+w>width-4){rows+=tall+4;x=5;tall=0;}x+=w+4;tall=Math.max(tall,h);}
+        nameShelf=rows+tall+26;grow(Math.max(height,Math.min(width,600)+nameShelf+160));lastLayout='';
+        requestAnimationFrame(()=>{if(!disposed){fit();schedule();}});
+      }
+      const byIndex=new Map(items.map(it=>[it.i,it]));
+      for(const b of result.boxes){const e=names[b.i],p=byIndex.get(b.i);e.node.hidden=false;e.node.style.transform=`translate(${Math.round(b.x)}px,${Math.round(b.y)}px)`;
+        const dx=b.ax-p.x,dy=b.ay-p.y,d=Math.hypot(dx,dy),trim=Math.min(Math.max(0,p.r-1),d);
+        if(d>trim+1){e.wire.setAttribute('x1',p.x+(dx/d)*trim);e.wire.setAttribute('y1',p.y+(dy/d)*trim);e.wire.setAttribute('x2',b.ax);e.wire.setAttribute('y2',b.ay);e.wire.setAttribute('class',e.role);e.wire.style.display='';}else e.wire.removeAttribute('x1');
+      }
+      for(const i of result.unplaced){names[i].node.hidden=true;names[i].wire.removeAttribute('x1');}
+      view.dataset.journeyLabelCount=String(result.boxes.length);
     }
+    // Move existing cards with Leaflet while dragging. Solve again only when
+    // the gesture ends, so a long journey does not spend each frame placing text.
+    const followPan=()=>{if(positionAtDraw){const p=map.layerPointToContainerPoint(L.point(0,0)).subtract(positionAtDraw);overlay.style.transform=`translate(${p.x}px,${p.y}px)`;}};
+    map.on('move',followPan);map.on('moveend resize',schedule);
+    const onZoomStart=()=>{overlay.style.visibility='hidden';};const onZoomEnd=()=>{overlay.style.visibility='';schedule();};
+    map.on('zoomstart',onZoomStart);map.on('zoomend',onZoomEnd);
+    const controlObserver=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
+    boxRoot.querySelectorAll('.leaflet-control').forEach(e=>controlObserver?.observe(e));
+    document.fonts?.ready.then(()=>{if(!disposed){lastLayout='';schedule();}});
     stops.forEach((s,i)=>{if(!coord(s))return;
       const li=Math.max(0,Math.min(legs.length-1,s.legIndex||0)),m=L.circleMarker(ll(s),{...opt('journeyStopPane'),className:'journey-map-stop',radius:5.2,color:'#173e50',weight:2,fillColor:'#fff',fillOpacity:1,opacity:1,bubblingMouseEvents:false}).addTo(rings);
       const el=m.getElement();el.dataset.index=i;el.dataset.name=s.name;el.dataset.leg=li;el.dataset.role=s.role||'stop';el.setAttribute('aria-label',`第 ${i+1} 站 ${s.name}`);el.setAttribute('role','button');el.setAttribute('tabindex','0');el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select(i)}});
@@ -86,7 +146,6 @@
     }
     for(let i=1;i<legs.length;i++)addWalk(legs[i-1].stops.at(-1),legs[i].stops[0]);
     const startMove=()=>{revision++;};map.on('dragstart zoomstart',startMove);
-    map.on('zoomend moveend resize',updateLabels);
     fit();update(active);
     info();
     if(window.JTRJourneyBasemap){try{window.JTRJourneyBasemap.add(map,{onError:()=>{baseError=true;view.dataset.basemap='offline';info()},onReady:()=>{baseError=false;view.dataset.basemap='ready';updateLabels();info()}});}catch(_){baseError=true;info()}}else{baseError=true;info()}
@@ -103,7 +162,7 @@
       }));overallCoords=geography;loaded=true; keyEl.hidden=false;keyEl.textContent=(guideCount?'點線：站與站之間嘅示意連線；唔係實際路軌。 ':'')+(sources.size?'鐵路線形：'+[...sources].join('；'):'');if(!keyEl.textContent)keyEl.hidden=true;view.dataset.journeyDrawn='yes'; if(geography.length&&mode==='overview'&&revision===checkpoint)fit();updateLabels();info();
     }).catch(()=>{if(!disposed){loaded=true;view.dataset.journeyDrawn='partial';status.textContent='未能載入路段；圓圈仍按行程座標顯示。'}});
     const sizeObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(disposed)return;const old=map.getSize();map.invalidateSize({pan:false});if(mode==='overview'&&!old.equals(map.getSize()))fit();}):null;sizeObserver?.observe(map.getContainer());
-    return {key:key(j),select:update,fit,detail,destroy(){disposed=true;sizeObserver?.disconnect();map.off('dragstart zoomstart',startMove);map.off('zoomend moveend resize',updateLabels);}};
+    return {key:key(j),select:update,fit,detail,destroy(){disposed=true;sizeObserver?.disconnect();map.off('dragstart zoomstart',startMove);map.off('move',followPan);map.off('moveend resize',schedule);map.off('zoomstart',onZoomStart);map.off('zoomend',onZoomEnd);cancelAnimationFrame(frame);controlObserver?.disconnect();overlay.remove();boxRoot.style.removeProperty('--journey-label-height');delete view.dataset.journeyLabelCount;view.removeAttribute('data-long-journey-map');}};
   }
   window.JTRJourneyMap=Object.freeze({mount,acceptable,key});
 })();
