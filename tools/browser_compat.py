@@ -19,13 +19,7 @@ def reveal(control):
 
 def enter_japan_picker(page):
     page.locator('[data-place=jp]').click()
-    picker = page.locator('.station-map-dialog[open]')
-    # New entry opens via a React intent/effect; do not race it with a second tap.
-    if page.locator('link[href*="simple-journey.css"]').count():
-        expect(picker).to_be_visible(timeout=30000)
-    else:
-        open_picker(page)
-    expect(picker).to_be_visible(timeout=30000)
+    open_picker(page)
 
 
 def open_picker(page):

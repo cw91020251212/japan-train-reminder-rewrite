@@ -17,8 +17,11 @@ const css = versionedAsset(/\bhref="([^"]+\/_next\/static\/css\/[^"/?]+-scroll-c
 const override = versionedAsset(/\bhref="([^"]+\/original-readability\.css(?:\?[^"<>]*)?)"/g);
 
 // Region Back is navigation, not the destructive stop-reminder action.
-assert.match(html, /data-place="jp"><strong>日本・地圖揀站<\/strong>/);
+assert.match(html, /data-place="jp"><strong>日本<\/strong>/);
 assert.match(html, /data-place="hk"><strong>香港<\/strong>/);
+assert.doesNotMatch(js, /jtrSimpleFirstEntry|jtrSimpleEntry/);
+assert.match(js, /!jtrBookmarkUsedV1\.current&&jtrIsJPMapBookmarkV1\(\)/);
+assert.match(js, /p\.get\("open"\)==="jp-map"&&p\.get\("railmap_apply"\)!=="1"/);
 assert.match(js, /className:"place-switch",onClick:\(\)=>\{window\.JTRHistory\?window\.JTRHistory\.back\(\)/);
 assert.match(js, /"data-jtr-japan":"mounted"/);
 assert.match(js, /"返回上一頁":"返回地區選擇",children:"‹ 返回"/);

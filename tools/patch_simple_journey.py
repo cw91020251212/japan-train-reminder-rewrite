@@ -43,7 +43,7 @@ def main():
     text = path.read_text()
     if MARK in text:
         required = [MARK, 'function jtrSimpleProposalReadyV1(', 'function jtrSimpleProposalStartV1(',
-                    'data-simple-route-start', 'jtrSimpleFirstEntry.current=!0', 'box.top-top-8',
+                    'data-simple-route-start', '!jtrBookmarkUsedV1.current&&jtrIsJPMapBookmarkV1()', 'box.top-top-8',
                     'jtrSimpleAutoTransferV1=(0,a.useRef)("")', '?v=simple-journey-v1&',
                     'jtrSimpleProposalPendingV1=(0,a.useRef)(null)',
                     'className:"note tight simple-route-count"',
@@ -52,7 +52,7 @@ def main():
                     'if(ek==="idle"&&tl.current==="gps")return;',
                     'children:"選其他路線"',
                     '!nv&&!nZ&&nK&&"idle"===ek&&(0,l.jsx)(jtrJourneyMapButtonV1,{journey:jtrSelectedJourneyV1})']
-        if any(text.count(anchor) != 1 for anchor in required):
+        if 'jtrSimpleEntry' in text or 'jtrSimpleFirstEntry' in text or any(text.count(anchor) != 1 for anchor in required):
             raise SystemExit('Incomplete simple-journey patch; no file written')
         subprocess.run(['node', '--check'], input=text, text=True, check=True)
         print('Simple journey already installed:', path)
@@ -64,17 +64,10 @@ def main():
             raise SystemExit('Missing/ambiguous simple-journey anchor; no file written: ' + old[:160])
         text = text.replace(old, new, 1)
 
-    # Root's existing Japan button owns entry intent. A retained Japan component
-    # consumes it only on first mount; Back/return never starts a blank picker.
-    one('function e7(){var e,n,t,i,r,s,o,d,c,u,h,m,p,g,x,j,y,k,I,M,w,F,el,es,ed,ec,eu,eh,em,ep,ef;',
-        'function e7({jtrSimpleEntry=false}={}){var e,n,t,i,r,s,o,d,c,u,h,m,p,g,x,j,y,k,I,M,w,F,el,es,ed,ec,eu,eh,em,ep,ef;')
-    one('[jtrLarge,jtrSetLarge]=(0,a.useState)(!1),t=ne.find',
-        '[jtrLarge,jtrSetLarge]=(0,a.useState)(!1),jtrSimpleFirstEntry=(0,a.useRef)(!1),t=ne.find')
-    one('children:(0,l.jsx)(e7,{})', 'children:(0,l.jsx)(e7,{jtrSimpleEntry:jtrSimpleFirstEntry.current})')
+    # The region button opens the functions menu, not the station picker.
+    # Map-bookmark intent is handled separately by patch_jp_map_bookmark.py.
     one(':n(e.id)},children:[(0,l.jsx)("strong",{children:e.label})',
-        ':(()=>{if(!jtrSeen)jtrSimpleFirstEntry.current=!0;if(window.JTRHistory?.reminderActive){window.JTRHistory.enter("jp");window.JTRHistory.enter("itinerary")}else n(e.id)})()},children:[(0,l.jsx)("strong",{children:e.id==="jp"?"日本・地圖揀站":e.label})')
-    one('!jtrBookmarkUsedV1.current&&jtrIsJPMapBookmarkV1()',
-        '!jtrBookmarkUsedV1.current&&(jtrSimpleEntry||jtrIsJPMapBookmarkV1())')
+        ':(()=>{if(window.JTRHistory?.reminderActive){window.JTRHistory.enter("jp");window.JTRHistory.enter("itinerary")}else n(e.id)})()},children:[(0,l.jsx)("strong",{children:e.label})')
     one('?v=journey-map-v1&', '?v=simple-journey-v1&')
     one('function eY(e){', HELPERS+'function eY(e){')
 

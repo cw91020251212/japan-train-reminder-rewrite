@@ -1,6 +1,6 @@
 # 日本乘車提醒：只顯示今程嘅全程地圖
 
-由[原有首頁](https://cw91020251212.github.io/japan-train-reminder-rewrite/)撳「日本・地圖揀站」，就入到揀站地圖。先點上車站，再點落車站，確認落車站後就睇到路線。唔使打日文站名。有多個月台或班種，要按實際乘搭嘅路線揀；揀錯上車站可以改，唔使由首頁重新入。
+由[原有首頁](https://cw91020251212.github.io/japan-train-reminder-rewrite/)撳「日本」，先見到影車票、由相簿揀車票、地圖同沿線揀站。撳「地圖自由揀站」先開地圖。先點上車站，再點落車站，確認落車站後就睇到路線。唔使打日文站名。有多個月台或班種，要按實際乘搭嘅路線揀；揀錯上車站可以改，唔使由首頁重新入。
 
 ## 睇路線，定開始提醒？
 
@@ -55,7 +55,7 @@
 
 原站係靜態匯出。`tools/patch_journey_map_payload.py` 從提醒器已選方案傳出每段實際乘搭嘅站序及精確月台 ID；`tools/patch_chuo_catalog.py` 喺原搜尋索引建立前合併快速服務。首頁須先讀 `chuo-service-supplement.js`，然後先執行主程式。新增站點時，同步更新主程式、揀站地圖、站序同線形資料；兩層 iframe 同資料網址要一齊更換快取版本。
 
-靜態主程式嘅重建次序係 `tools/patch_live_location.py` → `tools/patch_map_quick_access.py` → `tools/patch_jp_map_bookmark.py` → `tools/patch_simple_journey.py`。最後一個補丁改日本入口、由直達轉去搵轉車方案嘅時機，同埋乘客確認後啟動原提醒器嘅順序。`tools/journey-live-feed.test.mjs` 由固定版本開始重建，逐個補丁執行兩次，最後同發佈用主程式逐字節比較。改主程式或 `simple-journey.css` 後，要更新首頁上相應嘅 `?v=`。
+靜態主程式嘅重建次序係 `tools/patch_live_location.py` → `tools/patch_map_quick_access.py` → `tools/patch_jp_map_bookmark.py` → `tools/patch_simple_journey.py` → `tools/patch_ticket_review.py`。普通日本入口只開功能選單；`patch_jp_map_bookmark.py` 負責指定書籤直達地圖。轉車方案同確認提醒嘅順序仍由 `patch_simple_journey.py` 處理。`tools/journey-live-feed.test.mjs` 由固定版本開始重建，逐個補丁執行兩次，最後同發佈用主程式逐字節比較。改主程式或 `simple-journey.css` 後，要更新首頁上相應嘅 `?v=`。
 
 新揀站順序只用喺嵌入提醒器、未指定上落車站嘅揀站地圖。`route-map/lite-picker.js` 傳入模式，`route-map/map-picker.js` 處理站點同路線身份。一般地圖點擊唔可以因為兩條線同名就代乘客揀第一條。由指定路線嘅沿線站清單選目的地時，如果站號、路線同公司一一對應，就唔使再問同一條線。修改已選車站、車票鎖定起點同獨立地圖沿用原本操作。
 

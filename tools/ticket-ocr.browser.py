@@ -102,10 +102,16 @@ def main():
             start=None
             try:
                 page.goto(BASE,wait_until='networkidle',timeout=30000)
-                page.locator('[data-place=jp]').click()
-                if page.locator('link[href*="simple-journey.css"]').count():
+                japan=page.locator('[data-place=jp]')
+                old_first_entry='日本・地圖揀站' in japan.inner_text()
+                japan.click()
+                if old_first_entry:
+                    # Historical before/after snapshots opened the picker on first entry.
                     expect(page.locator('.station-map-dialog[open]')).to_be_visible(timeout=12000)
                     page.locator('.station-map-close').click()
+                else:
+                    expect(page.locator('[data-map-open]').first).to_be_visible()
+                    expect(page.locator('.station-map-dialog[open]')).to_have_count(0)
                 start=time.monotonic()
                 if name=='cancel-retry':
                     upload(page,ROOT/'normal.png')
