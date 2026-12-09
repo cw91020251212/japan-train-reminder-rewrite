@@ -166,7 +166,7 @@ def identity(sig):
             'markers':sig['markers'],'renderer':sig['renderer']}
 
 
-def close_native(page, before, evidence, phase):
+def close_native(page, before, evidence, phase, *, just_started=False):
     page.go_back()
     expect(page.locator('[data-station-preview]')).to_have_count(0)
     page.wait_for_timeout(900) # Catch effect-driven accidental reopen after popstate.
@@ -175,7 +175,15 @@ def close_native(page, before, evidence, phase):
     assert stable_route(after)==stable_route(before), 'Back changed selected path'
     for k in ['gps','watches','ride','reminder']:
         assert after.get(k)==before.get(k), ('Back altered original reminder lifecycle',k,before,after)
-    assert abs(after['scroll']-before['scroll'])<=3, ('Back failed to restore original input scroll',before['scroll'],after['scroll'])
+    if just_started:
+        # Parent changed from setup to a running itinerary; their document scroll
+        # offsets are not equivalent. Real navigation must focus its usable shortcut.
+        assert after['layers'][-1]=='itinerary' and after['ride']=='on'
+        assert page.evaluate('document.activeElement?.dataset.jtrMapQuick')=='open'
+        in_view(page,'[data-jtr-map-quick=open]')
+    else:
+        # Ordinary preview and re-open return to the same document layout.
+        assert abs(after['scroll']-before['scroll'])<=3, ('Back failed to restore original input scroll',before['scroll'],after['scroll'])
     evidence[phase]=after
     return after
 
@@ -265,8 +273,8 @@ def exercise(page,width,case,evidence):
     page.screenshot(path=str(QA/f'{case}-{width}-travelling.png'))
     # The original ride may scroll while starting. Back restores the actual
     # first-tap viewport without undoing its new running reminder state.
-    before_back=dict(active);before_back['scroll']=evidence['startTap']['box']['scroll']
-    close_native(page,before_back,evidence,'activeBack')
+    expect(page.locator('[data-station-preview-back]')).to_have_attribute('aria-label','返回行程')
+    close_native(page,active,evidence,'activeBack',just_started=True)
     evidence['runningShortcut']=in_view(page,'[data-jtr-map-quick=open]')
     assert not page.locator('[data-jtr-map-quick=start]:visible').count(), 'Running ride still advertises a start shortcut'
     for i in range(2):

@@ -186,7 +186,7 @@
     for(const sel of ['.journey-map-summary','.journey-map-controls','.journey-map-extras'])view.querySelector(sel).hidden=!j;
     view.querySelector('[data-station-preview-center]').textContent=j?'放大所選站':'返回車站位置';
     const back=view.querySelector('[data-station-preview-back]');
-    back.textContent=returnFocus?.closest?.('[data-open-journey-map], [data-direct-station-preview]')?'← 返回行程':'← 返回路線圖';back.setAttribute('aria-label',back.textContent.slice(2));
+    back.textContent=returnFocus?.closest?.('[data-jtr-map-quick], [data-open-journey-map], [data-direct-station-preview]')?'← 返回行程':'← 返回路線圖';back.setAttribute('aria-label',back.textContent.slice(2));
     if(j){view.dataset.hasJourney='yes';view.querySelector('.journey-map-route').textContent=(j.proposed?'建議行程：':'')+`${j.stops[0].name} → ${j.stops.at(-1).name}`;}
     else{delete view.dataset.hasJourney;delete view.dataset.journeyMap;}
     view.querySelector('#station-preview-note').textContent=j?'只顯示本程路段；點車站圓圈可睇站名。':'車站位置預覽 · 不代表你目前的位置，不會更改行程或到站提醒。';
