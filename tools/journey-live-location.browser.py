@@ -14,6 +14,7 @@ import os
 import runpy
 import traceback
 from pathlib import Path
+from browser_compat import enter_japan_picker, open_picker, transfer_options, apply_route, reveal, start_reminder, reminder_control
 from playwright.sync_api import sync_playwright, expect, TimeoutError as PWTimeout
 
 DIRECT = runpy.run_path(str(Path(__file__).with_name('direct-journey-map.browser.py')))
@@ -213,9 +214,10 @@ def exercise(page,width,evidence):
     assert page.evaluate('window.liveGPSWatchCount()')==0
     panel.locator('[data-station-preview-back]').click()
     expect(page.locator('[data-station-preview]')).to_have_count(0)
-    start=page.locator('[data-ticket-start=gps]')
-    expect(start).to_have_attribute('data-start-ready','true')
-    start.click()
+    start=reminder_control(page)
+    if start.get_attribute('data-jtr-map-quick') != 'start':
+        expect(start).to_have_attribute('data-start-ready','true')
+    start_reminder(page)
     expect(page.locator('[data-ride=on]')).to_be_visible()
     assert page.evaluate('window.liveGPSWatchCount()')==1, 'Reminder must own exactly one native watch'
     stable=route_state(page)
@@ -321,7 +323,7 @@ def exercise(page,width,evidence):
     if page.locator('.dock .stop').count():
         page.locator('.dock .stop').click()
     assert page.evaluate('window.liveGPSWatchCount()')==0, 'Stop left native watch alive'
-    page.locator('[data-ticket-start=gps]').click()
+    start_reminder(page)
     assert page.evaluate('window.liveGPSWatchCount()')==1, 'Restart must own exactly one new watch'
     DIRECT['visible_action'](page).click()
     evidence['restartWaiting']=status(page,'waiting')
@@ -333,7 +335,7 @@ def exercise(page,width,evidence):
 
 def exercise_estimation(page,width,evidence):
     evidence['selections']=DIRECT['setup'](page)
-    page.locator('[data-ticket-start=gps]').click()
+    start_reminder(page)
     assert page.evaluate('window.liveGPSWatchCount()')==1
     stable=route_state(page)
     DIRECT['visible_action'](page).click()
@@ -417,7 +419,7 @@ def exercise_estimation(page,width,evidence):
     if page.locator('.dock .stop').count():
         page.locator('.dock .stop').click()
     assert page.evaluate('window.liveGPSWatchCount()')==0
-    page.locator('[data-ticket-start=gps]').click()
+    start_reminder(page)
     assert page.evaluate('window.liveGPSWatchCount()')==1
     DIRECT['visible_action'](page).click()
     status(page,'waiting')

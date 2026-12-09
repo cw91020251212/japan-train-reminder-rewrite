@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import re
 import traceback
+from browser_compat import enter_japan_picker, open_picker, transfer_options, apply_route, reveal, start_reminder, reminder_control
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -175,25 +176,27 @@ def real_setup(page, case):
         return swipe.NAMES, 2, False
     if case == 'proposed':
         page.goto(BASE, wait_until='networkidle', timeout=45000)
-        page.locator('[data-place=jp]').tap()
-        page.locator('[data-map-open]').tap()
+        enter_japan_picker(page)
         frame = nav.map_frame(page)
         nav.choose_map_station(frame, '湯島', '#pick-origin')
         nav.choose_map_station(frame, '広尾', '#pick-destination')
         expect(page.locator('.station-map-dialog')).to_have_count(0)
-        page.locator('[data-journey-transfer]').tap()
-        expect(page.locator('[data-auto-route="options"] [data-auto-route-station]')).to_have_count(10)
+        transfer_options(page)
+        if page.locator('[data-simple-route-start]').count():
+            expect(page.locator('[data-auto-route=options] .simple-route-proposal').first.locator('[data-open-journey-map]')).to_be_visible()
+        else:
+            expect(page.locator('[data-auto-route="options"] [data-auto-route-station]')).to_have_count(10)
         expect(page.locator('[data-auto-route="active"]')).to_have_count(0)
         return nav.EXPECTED, 2, False
     assert nav.setup(page), 'real 湯島 → 霞ヶ関 → 広尾 route unavailable'
     if case == 'active':
-        ready = page.locator('.dock [data-gps="ready"]')
+        ready = reminder_control(page, '.dock [data-gps="ready"]')
         if not ready.count() or not ready.is_enabled():
             nav.alternate_setup(page)
             names = page.locator('[data-auto-route-station]').evaluate_all('(es)=>es.map(e=>e.dataset.autoRouteStation)')
         else:
             names = nav.EXPECTED
-        page.locator('.dock [data-gps="ready"]').tap()
+        start_reminder(page, '.dock [data-gps="ready"]')
         expect(page.locator('[data-ride="on"]')).to_be_visible()
         assert page.evaluate('fixLog.some(e=>e.start)'), 'no real GPS watcher started'
         if names == nav.EXPECTED:
@@ -207,6 +210,9 @@ def exercise(page, case, width):
     scope = '[data-auto-route="options"] ' if case == 'proposed' else ''
     initial = len(names)//2
     row = page.locator(f'{scope}[data-auto-route-station="{names[initial]}"]')
+    proposed_card = case == 'proposed' and not row.count()
+    if proposed_card:
+        row = page.locator('[data-auto-route=options] .simple-route-proposal').first.locator('[data-open-journey-map]')
     row.scroll_into_view_if_needed()
     page.wait_for_timeout(120)
     before = state(page)
@@ -219,6 +225,8 @@ def exercise(page, case, width):
     before.update(finger)
     expect(panel(page)).to_be_visible()
     evidence = map_contract(page, names, legs, case == 'offline')
+    if proposed_card:
+        panel(page).locator(f'.journey-map-stop[data-index="{initial}"]').tap()
     identity(page, names, initial)
     unchanged(page, before)
     if case == 'proposed':
@@ -283,7 +291,7 @@ def exercise(page, case, width):
     unchanged(page, before, scroll=True)
     if running:
         expect(page.locator('[data-ride="on"]')).to_be_visible()
-        assert page.evaluate('!fixLog.some(e=>e.stop)'), 'map navigation stopped GPS watcher'
+        assert state(page)['watch'] == before['watch'], 'map navigation changed GPS watcher lifecycle'
     if SHOTS:
         page.screenshot(path=str(SHOTS / f'{case}-{width}-returned.png'))
     evidence.update({'names': names, 'running': running, 'before': before, 'after': state(page), 'pass': True})

@@ -75,6 +75,7 @@ function trackerHarness({itinerary=null,direct='direct:key'}={}) {
       clearWatch:id=>cleared.push(id)
     }},nv:itinerary,nK:{option:{key:direct}},
     tn:{current:0},n6:{current:null},te:{current:null},jtrLiveSessionV1:{current:null},
+    jtrQuickPendingV1:{current:null},jtrSimpleProposalPendingV1:{current:null},
     tD:{current:null},tP:{current:9},tK:{current:'destination'},ta:{current:null},tl:{current:'idle'},
     eJ:()=>{},eX:()=>{},eq:()=>{},eO:()=>{},eI:()=>{},eN:()=>{},eC:()=>{},e$:()=>{},tq:()=>{},t0:()=>{},
   });
@@ -106,10 +107,13 @@ test('actual stop/resume excludes old callbacks; recovered tracker anchors never
   h.ctx.t_();assert.equal(h.feed.get().recent.length,0);assert.deepEqual(h.cleared,[1]);
   h.ctx.tX(true);assert.equal(h.watches.length,2);assert.equal(h.feed.get().status,'waiting');
   assert.equal(h.feed.get().recent.length,0);assert.equal(h.feed.get().fix,null);
+  const pending={key:'test:active'};h.ctx.jtrQuickPendingV1.current=pending;h.ctx.jtrSimpleProposalPendingV1.current=pending;
   old.success({coords:{latitude:35,longitude:139,accuracy:20},timestamp:h.now()});old.error({code:1});
   assert.equal(h.feed.get().status,'waiting');h.time(h.now()+1000);h.fix(0);assert.equal(h.feed.get().status,'fix');
   h.watches[1].error({code:2});assert.equal(h.feed.get().status,'error');assert.equal(h.feed.get().fix,null);
+  assert.equal(h.ctx.jtrQuickPendingV1.current,pending);assert.equal(h.ctx.jtrSimpleProposalPendingV1.current,pending);
   h.watches[1].error({code:1});assert.equal(h.feed.get().status,'denied');assert.equal(h.feed.get().recent.length,0);
+  assert.equal(h.ctx.jtrQuickPendingV1.current,null);assert.equal(h.ctx.jtrSimpleProposalPendingV1.current,null);
   assert.equal(h.feed.get().active,false);assert.deepEqual(h.cleared,[1,2]);
 });
 test('actual direct start before React render uses passed option key; background callbacks not published', () => {
@@ -130,7 +134,7 @@ test('patch is idempotent, fails closed and leaves tracker and alert function by
     const path=join(dir,'bundle.js');writeFileSync(path,base);
     // Each release layers on the previous one. Rebuild the whole shipped host
     // without weakening either the earlier feed bridge or its idempotence check.
-    const patches=['patch_live_location.py','patch_map_quick_access.py','patch_jp_map_bookmark.py'];
+    const patches=['patch_live_location.py','patch_map_quick_access.py','patch_jp_map_bookmark.py','patch_simple_journey.py'];
     for(const patch of patches){
       execFileSync('python3',[`tools/${patch}`,path],{cwd});const once=readFileSync(path,'utf8');
       execFileSync('python3',[`tools/${patch}`,path],{cwd});assert.equal(readFileSync(path,'utf8'),once);

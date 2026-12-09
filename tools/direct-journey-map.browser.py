@@ -12,6 +12,7 @@ import json
 import os
 import re
 from pathlib import Path
+from browser_compat import enter_japan_picker, open_picker, transfer_options, apply_route, reveal, start_reminder, reminder_control, confirm_pick
 from playwright.sync_api import sync_playwright, expect, TimeoutError as PlaywrightTimeout
 
 BASE = os.getenv('BASE', 'http://127.0.0.1:4199/japan-train-reminder-rewrite/').rstrip('/') + '/'
@@ -47,20 +48,24 @@ def snapshot(page):
 
 def route_option(frame, selector, endpoint):
     options = frame.locator(selector + ' option').evaluate_all('(es)=>es.map(e=>({id:e.value,text:e.textContent}))')
-    matches = [v for v in options if (v['id'] == SERVICE_ID if SERVICE_ID else SERVICE in v['text'] and '東日本旅客鉄道' in v['text'])]
+    journey = frame.locator('body').evaluate("e=>e.classList.contains('journey-picker')")
+    matches = [v for v in options if (v['id'].startswith(SERVICE_ID + ':stop:') if journey and SERVICE_ID else v['id'] == SERVICE_ID if SERVICE_ID else SERVICE in v['text'] and '東日本旅客鉄道' in v['text'])]
     assert matches, f'{endpoint}: no explicit offered JR {SERVICE}; options={options}'
     # Require an explicit ID if more than one Chuo service is offered: do not
     # silently choose a local / rapid / weekend service by position.
     assert len(matches) == 1, f'{endpoint}: ambiguous service; set SERVICE_ID from {matches}'
-    frame.locator(selector).select_option(matches[0]['id'])
+    if journey:
+        button = frame.locator(f'#journey-services button[data-service-id="{matches[0]["id"]}"]')
+        expect(button).to_have_count(1)
+        button.click()
+    else:
+        frame.locator(selector).select_option(matches[0]['id'])
     return matches[0]
 
 
 def setup(page):
     page.goto(BASE, wait_until='networkidle')
-    page.locator('[data-place=jp]').click()
-    expect(page.locator('[data-map-open]')).to_be_visible(timeout=30000)
-    page.locator('[data-map-open]').click()
+    enter_japan_picker(page)
     frame = page.frame_locator('iframe[title="直接點車站的日本地圖"]').frame_locator('iframe')
     expect(frame.locator('#station-search')).to_be_enabled(timeout=30000)
     selections = []
@@ -71,8 +76,11 @@ def setup(page):
         assert results.count(), f'No exact map search endpoint: {name}'
         candidates = results.filter(has_text=SERVICE)
         (candidates.first if candidates.count() else results.first).click()
-        expect(frame.locator('#selected-name')).to_have_text(name)
-        if name == '東京':
+        journey_picker = frame.locator('body').evaluate("e=>e.classList.contains('journey-picker')")
+        if journey_picker:
+            expect(frame.locator('#selected-name')).to_contain_text(name)
+            selection = route_option(frame, '#destination-line-chooser', name)
+        elif name == '東京':
             frame.locator('#line-panel-summary').click()
             selection = route_option(frame, '#line-chooser', name)
         else:
@@ -82,7 +90,8 @@ def setup(page):
                 selector = '#line-chooser'
             selection = route_option(frame, selector, name)
         selections.append(selection)
-        frame.locator(action).click()
+        if not (journey_picker and name == '東京'):
+            frame.locator(action).click()
     expect(page.locator('.station-map-dialog')).to_have_count(0)
     expect(page.locator('.journey-station-name')).to_have_text(['東京', '三鷹'])
     if page.locator('.journey-choices button').count():
@@ -107,7 +116,7 @@ def visible_action(page):
         action = page.get_by_role('button', name='全程地圖', exact=True).filter(visible=True)
     assert action.count(), 'Chosen ordinary direct trip has no standalone 全程地圖 action'
     expect(action.first).to_be_visible()
-    expect(action.first).to_have_text('全程地圖')
+    expect(action.first).to_have_text(re.compile('全程地圖|預覽地圖'))
     return action.first
 
 
@@ -246,7 +255,7 @@ def run():
                 proof = page.locator('.journey-stops-details .note').text_content()
                 assert 'JR 班表' not in proof, f'Unexpected schedule claim for ordinary map picks: {proof}'
                 stop_choice = page.locator('.journey-stop-choice')
-                stop_choice.locator('summary').click()
+                reveal(stop_choice.locator('summary')).click()
                 stop_choice.get_by_label('各站停車', exact=True).uncheck()
                 # Choose a real offered subset, not a synthetic journey. This
                 # verifies stop rings/counts are not copied from the full leg.
@@ -259,10 +268,10 @@ def run():
                 selected_map = exercise(page, chosen_names, 'selected-stops', width)
                 proof_selected = page.locator('.journey-stops-details .note').text_content()
                 assert '你選的停站' in proof_selected, proof_selected
-                start = page.locator('[data-ticket-start=gps]')
+                start = reminder_control(page)
                 active = None
-                if start.get_attribute('data-start-ready') == 'true':
-                    start.click()
+                if start.get_attribute('data-start-ready') == 'true' or start.get_attribute('data-jtr-map-quick') == 'start':
+                    start_reminder(page)
                     expect(page.locator('[data-ride=on]')).to_be_visible()
                     assert page.evaluate('window.directWatchCount()') > 0, 'Active reminder did not register simulated GPS watch'
                     active = exercise(page, chosen_names, 'active', width)

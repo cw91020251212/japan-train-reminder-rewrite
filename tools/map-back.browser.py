@@ -2,6 +2,7 @@
 Run BASE=https://.../ CHROMIUM_PATH=/usr/bin/chromium python3 tools/map-back.browser.py
 """
 import os
+from browser_compat import enter_japan_picker
 from playwright.sync_api import sync_playwright, expect
 
 BASE=os.getenv('BASE','http://127.0.0.1:4199/japan-train-reminder-rewrite/').rstrip('/')+'/'
@@ -11,8 +12,8 @@ def run(p,width):
     ctx=b.new_context(viewport={'width':width,'height':844},has_touch=True,is_mobile=True)
     page=ctx.new_page();errs=[];page.on('pageerror',lambda e:errs.append(str(e)));page.set_default_timeout(12000)
     # The browser must still be allowed to leave the genuine entry level.
-    page.goto(BASE+'icon.svg');page.goto(BASE,wait_until='networkidle');page.locator('[data-place=jp]').tap()
-    page.locator('[data-map-open]').tap();picker=page.locator('.station-map-dialog');expect(picker).to_be_visible()
+    page.goto(BASE+'icon.svg');page.goto(BASE,wait_until='networkidle');enter_japan_picker(page)
+    picker=page.locator('.station-map-dialog');expect(picker).to_be_visible()
     rail=page.frame_locator('.station-map-dialog iframe').frame_locator('#rail-map-frame')
     summary=rail.locator('.map-more > summary'); advanced=rail.locator('a[href="./line-browser.html"]')
     tokyo=rail.locator('.station-marker .station-name').get_by_text('東京',exact=True).first
@@ -26,7 +27,7 @@ def run(p,width):
     expect(rail.locator('#selected-name')).to_have_text('東京');advanced.tap();expect(panel).to_be_visible()
     line.select_option('p37');opts=inside.locator('#origin-select option').evaluate_all('a=>a.filter(x=>x.value&&!x.disabled).map(x=>[x.value,x.textContent])');assert len(opts)>=2,opts
     inside.locator('#origin-select').select_option(opts[0][0]);inside.locator('#destination-select').select_option(opts[1][0]);inside.locator('#apply-destination').tap();expect(panel).to_have_count(0);expect(picker).to_be_visible()
-    resulting=rail.locator('#selected-name').inner_text();assert resulting in opts[1][1],(resulting,opts[1])
+    resulting=rail.locator('#selected-name').inner_text();assert resulting.split(' · ')[0]==opts[1][1].split(' · ',1)[-1],(resulting,opts[1])
     expect(rail.locator('#pick-destination')).to_be_enabled();page.go_back();expect(picker).to_have_count(0);expect(page.locator('[data-map-open]')).to_be_visible()
     page.go_back();expect(page.locator('[data-place=jp]')).to_be_visible();page.go_back();expect(page).to_have_url(BASE+'icon.svg');assert not errs,errs
     print(width,'same-tab advanced list, Back/Forward, UI Back, original map selection retained, chosen destination shown on map, picker→Japan→regions→previous document',flush=True)

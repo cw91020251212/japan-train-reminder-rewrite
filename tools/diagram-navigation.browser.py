@@ -9,7 +9,9 @@ public BASE. WIDTHS=390,320,1280 selects viewports; BASELINE_ONLY=1 skips new
 preview assertions. No forced clicks, app-file edits, or commits are performed.
 
 The setup uses homepage Japan -> real embedded map search results -> origin /
-destination buttons -> '查看轉車路線' -> '用這條路線'. No network interception or
+destination buttons -> automatic proposals (legacy transfer CTA supported).
+Eligible proposals use the original combined Start then explicit Stop to obtain
+an idle applied diagram; the native API spy records both. No network interception or
 synthetic route geometry is used. GPS is mocked and held still: navigation state
 is checked, not live train position. A real alternate 池上 -> 五反田 -> 目黒 route
 covers active GPS if the primary subway itinerary cannot start reminders.
@@ -21,6 +23,7 @@ import time
 from pathlib import Path
 from urllib.request import urlopen
 
+from browser_compat import enter_japan_picker, open_picker, transfer_options, apply_route, reveal, start_reminder, confirm_pick
 from playwright.sync_api import sync_playwright, expect
 
 REPO = Path(os.getenv('REPO_DIR', Path(__file__).resolve().parents[1]))
@@ -29,6 +32,7 @@ WIDTHS = [int(x) for x in os.getenv('WIDTHS', '390,320,1280').split(',')]
 SHOTS = Path(os.environ['SHOTS']) if os.getenv('SHOTS') else None
 EXPECTED = ['湯島', '新御茶ノ水', '大手町', '二重橋前', '日比谷', '霞ヶ関', '神谷町', '虎ノ門ヒルズ', '六本木', '広尾']
 MOCK = """(() => {
+ if(window.fixLog)return;
  let epoch=Date.now(), next=0, watches=new Map(); window.fixLog=[];
  Date.now=()=>epoch;
  Object.defineProperty(navigator,'geolocation',{value:{
@@ -47,28 +51,27 @@ def map_frame(page):
     return frame
 
 
-def choose_map_station(frame, name, action):
+def choose_map_station(frame, name, action, station_id=None):
     frame.locator('#station-search').fill(name)
     frame.get_by_role('button', name='搜尋車站', exact=True).click()
     frame.locator('#search-results button').filter(has_text=name).first.click()
-    expect(frame.locator('#selected-name')).to_have_text(name)
-    frame.locator(action).click()
+    identities = {'湯島':'p1309:003558', '広尾':'p1300:003969', '人形町':'p1314:003721', '汐留':'p2430:003896', '池上':'p1282:004309', '目黒':'p1531:004071'}
+    confirm_pick(frame, name, action, station_id or identities.get(name))
 
 
 def setup(page):
+    # Combined proposal setup must never request the tester's real location.
+    page.add_init_script(MOCK)
     page.goto(BASE, wait_until='networkidle')
-    page.locator('[data-place="jp"]').click()
+    enter_japan_picker(page)
     expect(page.locator('.place-bar')).to_contain_text('日本')
-    page.locator('[data-map-open]').click()
     frame = map_frame(page)
     choose_map_station(frame, '湯島', '#pick-origin')
     choose_map_station(frame, '広尾', '#pick-destination')
     expect(page.locator('.station-map-dialog')).to_have_count(0)
-    page.wait_for_timeout(250)
-    if page.locator('[data-journey-transfer]').count():
-        page.locator('[data-journey-transfer]').click()
+    transfer_options(page)
     if page.locator('[data-auto-route="0"]').count():
-        page.locator('[data-auto-route="0"]').click()
+        apply_route(page)
     elif not page.locator('[data-auto-route-station]').count():
         print('Exact real map picks: 湯島 → 広尾 is unavailable in current planner; using authentic alternate 池上 → 五反田 → 目黒 for active reminder/navigation evidence.', flush=True)
         return False
@@ -81,14 +84,14 @@ def setup(page):
 
 
 def alternate_setup(page):
+    page.add_init_script(MOCK)
     page.goto(BASE, wait_until='networkidle')
-    page.locator('[data-place="jp"]').click()
-    page.get_by_placeholder('輸入站名，例如 青梅').fill('目黒')
-    page.locator('[data-station-id="p1531:004071"]').click()
-    page.get_by_role('button', name='要轉線', exact=True).click()
-    page.get_by_placeholder('例如 五反田').fill('池上')
-    page.get_by_role('button', name='池上 東急電鉄 · 池上線 · 站距不足 1 公里，定位可能對錯線', exact=True).click()
-    page.locator('[data-auto-route="0"]').click()
+    enter_japan_picker(page)
+    frame = map_frame(page)
+    choose_map_station(frame, '池上', '#pick-origin')
+    choose_map_station(frame, '目黒', '#pick-destination')
+    transfer_options(page)
+    apply_route(page)
     expect(page.locator('[data-auto-route="current"]')).to_contain_text('第 1/2 段')
     names = page.locator('[data-auto-route-station]').evaluate_all('(es)=>es.map(e=>e.dataset.autoRouteStation)')
     assert len(names) == 14 and names[:3] == ['池上', '千鳥町', '久が原'] and names[-2:] == ['五反田', '目黒'], names
@@ -152,9 +155,9 @@ def return_preview(page, before, native=False):
 
 def open_setup_picker(page):
     if not page.locator('[data-map-open]').is_visible():
-        page.locator('[data-jtr-itinerary-back="back"]').click()
+        reveal(page.locator('[data-jtr-itinerary-back="back"]')).click()
         expect(page.locator('[data-jtr-itinerary-back="show"]')).to_be_visible()
-    page.locator('[data-map-open]').click()
+    open_picker(page)
 
 
 def baseline_layers(page):
@@ -199,7 +202,7 @@ def reach_alert(page):
 
 def candidate_layers(page, width):
     # Still synthetic API positioning; no location fixes are advanced during navigation.
-    page.locator('.dock [data-gps="ready"]').click()
+    start_reminder(page, '.dock [data-gps="ready"]')
     expect(page.locator('[data-ride="on"]')).to_be_visible()
     primary = '二重橋前' if page.locator('[data-auto-route-station="二重橋前"]').count() else '久が原'
     other = '大手町' if primary == '二重橋前' else '千鳥町'
@@ -228,11 +231,11 @@ def candidate_layers(page, width):
     preserved(page, before, scroll=False)
     for _ in range(2):
         before = snapshot(page)
-        page.locator('[data-jtr-itinerary-back="back"]').click()
+        reveal(page.locator('[data-jtr-itinerary-back="back"]')).click()
         expect(page.locator('[data-jtr-itinerary-back="show"]')).to_be_visible()
         preserved(page, before, scroll=False)
         page.locator('[data-jtr-itinerary-back="show"]').click()
-        expect(page.locator('[data-jtr-itinerary-back="back"]')).to_be_visible()
+        expect(reveal(page.locator('[data-jtr-itinerary-back="back"]'))).to_be_visible()
         preserved(page, before, scroll=False)
     if SHOTS and width == WIDTHS[0]:
         page.locator(f'[data-auto-route-station="{primary}"]').scroll_into_view_if_needed()

@@ -25,6 +25,7 @@ import os
 import runpy
 import traceback
 from pathlib import Path
+from browser_compat import enter_japan_picker, open_picker, transfer_options, apply_route, reveal, start_reminder
 from playwright.sync_api import sync_playwright, expect, TimeoutError as PWTimeout
 
 BASE = os.getenv('BASE', 'http://127.0.0.1:4199/japan-train-reminder-rewrite/').rstrip('/') + '/'
@@ -50,21 +51,29 @@ def check(evidence, label, passed, detail=None):
 
 def setup(page, large=False):
     page.goto(BASE, wait_until='networkidle')
-    page.locator('[data-place="jp"]').click()
+    enter_japan_picker(page)
     if large:
+        page.go_back()
+        expect(page.locator('.station-map-dialog')).to_have_count(0)
         button = page.get_by_role('button', name='特大字', exact=True)
         button.click()
         expect(button).to_have_attribute('aria-pressed', 'true')
-    page.locator('[data-map-open]').click()
+    open_picker(page)
     frame = NAV['map_frame'](page)
     NAV['choose_map_station'](frame, '人形町', '#pick-origin')
     NAV['choose_map_station'](frame, '汐留', '#pick-destination')
     expect(page.locator('.station-map-dialog')).to_have_count(0)
-    page.locator('[data-journey-transfer]').click()
+    transfer_options(page)
     rows = page.locator('[data-auto-route="options"] [data-auto-route-station]')
     names = rows.evaluate_all('(es)=>es.map(e=>e.dataset.autoRouteStation)')
-    assert names == EXPECTED, f'Actual first proposed topology changed: {names}'
-    return rows
+    if rows.count():
+        assert names == EXPECTED, f'Actual first proposed topology changed: {names}'
+        return rows
+    proposal = page.locator('[data-auto-route=options] .simple-route-proposal').first
+    expect(proposal).to_contain_text('人形町')
+    expect(proposal).to_contain_text('新橋')
+    expect(proposal).to_contain_text('汐留')
+    return proposal.locator('[data-open-journey-map]')
 
 
 def state(page):
@@ -147,9 +156,16 @@ def metrics(page):
 
 def record(page, evidence, phase, fullscreen=False):
     ready = tiles_ready(page)
+    # A genuine geography wait may outlive the freshness window. Keep the
+    # explicitly synthetic stationary API source current; never relabel stale GPS.
+    if page.evaluate('fullscreenGPSCount()') == 1:
+        point = page.evaluate('window.JTRStationPreview.station.journey.stops[0]')
+        page.evaluate('(p)=>fullscreenGPSFix(p.lat,p.lng)', point)
+        expect(page.locator('[data-journey-live]')).to_have_attribute('data-state','near')
     page.wait_for_timeout(200)
     data = metrics(page)
     data['genuineBasemapTilesReady'] = ready
+    data['basemapDiagnostics'] = page.locator('[data-station-preview] .leaflet-container').evaluate('''map=>({tiles:[...map.querySelectorAll('.leaflet-tile')].map(c=>{const r=c.getBoundingClientRect(),b=map.getBoundingClientRect();let colors=null;if(c.tagName==='CANVAS'){try{const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data,s=new Set();for(let i=0;i<p.length;i+=16)s.add(`${p[i]},${p[i+1]},${p[i+2]}`);colors=s.size}catch(e){colors=String(e)}}return {geography:c.dataset.geography||null,features:c.dataset.features||null,position:c.style.transform,tag:c.tagName,loaded:c.classList.contains('leaflet-tile-loaded'),src:c.src||null,colors,visible:r.right>b.left&&r.left<b.right&&r.bottom>b.top&&r.top<b.bottom}}),status:document.querySelector('.station-preview-status')?.innerText})''')
     evidence.setdefault('measurements',{})[phase] = data
     check(evidence, phase+' no horizontal overflow', not data['horizontalOverflow'])
     check(evidence, phase+' genuine basemap ready', ready)
@@ -243,22 +259,21 @@ def exercise(page, evidence, large=False):
     page.go_back()
     expect(page.locator('[data-station-preview]')).to_have_count(0)
     stable(page,offered,evidence,'second native Back closes only preview and preserves route')
-    check(evidence,'preview Back restores real invoking diagram focus',page.evaluate("document.activeElement?.hasAttribute('data-auto-route-station')"))
+    check(evidence,'preview Back restores real invoking control focus',rows.first.evaluate('e=>document.activeElement===e'))
     # Apply the same authentic offered route through its original application control.
-    page.locator('[data-auto-route="0"]').click()
-    expect(page.locator('[data-auto-route="current"]')).to_contain_text('第 1/2 段')
-    assert page.locator('[data-auto-route-station]').evaluate_all('(es)=>es.map(e=>e.dataset.autoRouteStation)')==EXPECTED
-    start=page.locator('.dock [data-gps="ready"]')
-    if not start.count():
-        start=page.get_by_role('button',name='開始提醒',exact=True)
-    start.click()
-    expect(page.locator('[data-ride="on"]')).to_be_visible()
-    check(evidence,'selected ride owns exactly one native watcher',page.evaluate('fullscreenGPSCount()')==1)
-    current_rows=page.locator('[data-auto-route="current"] [data-auto-route-station]')
-    if current_rows.count():
-        current_rows.first.scroll_into_view_if_needed();current_rows.first.click()
+    proposal_start = page.locator('[data-auto-route="0"]')
+    if proposal_start.get_attribute('data-simple-route-start') is not None:
+        proposal_start.click()
+        expect(page.locator('[data-ride="on"]')).to_be_visible()
+        expect(panel).to_be_visible(timeout=30000)
     else:
-        page.locator('[data-open-journey-map]:visible,[data-jtr-map-quick="open"]:visible').first.click()
+        apply_route(page)
+        start_reminder(page, '.dock [data-gps="ready"]')
+        current_rows = page.locator('[data-auto-route="current"] [data-auto-route-station]')
+        current_rows.first.scroll_into_view_if_needed()
+        current_rows.first.click()
+    assert page.locator('[data-auto-route-station]').evaluate_all('(es)=>es.map(e=>e.dataset.autoRouteStation)') == EXPECTED
+    check(evidence,'selected ride owns exactly one native watcher',page.evaluate('fullscreenGPSCount()')==1)
     expect(panel).to_have_attribute('data-journey-drawn','yes',timeout=30000)
     journey=identity(page,evidence)
     check(evidence,'applied ride map is not falsely proposed',not journey.get('proposed',False))
@@ -314,7 +329,8 @@ def main():
             page=context.new_page();page.set_default_timeout(15000)
             errors=[];network=[]
             page.on('pageerror',lambda error:errors.append(str(error)))
-            page.on('requestfailed',lambda request:network.append({'url':request.url,'error':request.failure}))
+            page.on('requestfailed',lambda request:network.append({'url':request.url,'error':request.failure,'kind':'transport'}))
+            page.on('response',lambda response:network.append({'url':response.url,'status':response.status,'kind':'http'}) if response.status>=400 else None)
             try:
                 exercise(page,evidence,large)
                 check(evidence,'no uncaught page errors',not errors,errors)

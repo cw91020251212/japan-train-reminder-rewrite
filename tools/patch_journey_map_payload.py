@@ -85,7 +85,7 @@ def main():
     if text.count(cache_old) == 1:
         text = text.replace(cache_old, cache_new, 1)
         cache_changed = True
-    elif text.count(cache_new) != 1:
+    elif text.count(cache_new) + text.count('?v=simple-journey-v1&') != 1:
         raise SystemExit('Expected one host picker cache-buster; no file written')
     if MARKER in text:
         if text.count(MARKER) != 1 or text.count(NEW) != 1 or OLD in text or text.count('data-open-journey-map') != 1:

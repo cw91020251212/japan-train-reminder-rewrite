@@ -17,6 +17,7 @@ import os
 import re
 import traceback
 from pathlib import Path
+from browser_compat import enter_japan_picker, open_picker, transfer_options, apply_route, reveal, start_reminder
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,8 +49,8 @@ MOCK = r"""(() => {
  window.shortcutWatchCount=()=>watches.size;
  window.shortcutFix=(lat,lng)=>{for(const c of watches.values())c.ok({coords:{latitude:lat,longitude:lng,accuracy:15,altitude:null,altitudeAccuracy:null,heading:null,speed:null},timestamp:Date.now()})};
  for(const type of ['pointerdown','pointerup','click'])addEventListener(type,e=>{
-  const q=e.target.closest?.('[data-jtr-map-quick]');
-  if(q)shortcutInputs.push({type,action:q.dataset.jtrMapQuick,scroll:scrollY,trusted:e.isTrusted,x:e.clientX,y:e.clientY});
+  const q=e.target.closest?.('[data-jtr-map-quick],[data-simple-route-start]');
+  if(q)shortcutInputs.push({type,action:q.dataset.jtrMapQuick||'start',scroll:scrollY,trusted:e.isTrusted,x:e.clientX,y:e.clientY});
  },true);
 })();"""
 
@@ -97,8 +98,8 @@ def in_view(page, selector):
     return box
 
 
-def tap_shortcut(page, action):
-    selector=f'[data-jtr-map-quick="{action}"]'
+def tap_shortcut(page, action, selector=None):
+    selector=selector or f'[data-jtr-map-quick="{action}"]'
     box=in_view(page,selector)
     previous=len(state(page)['inputs'])
     page.touchscreen.tap(box['x']+box['w']/2,box['y']+box['h']/2)
@@ -121,7 +122,7 @@ def no_false_start(page, phase):
 
 def original_action(page):
     # The preserved original map-only action, never the shortcut or an app helper.
-    controls=page.locator('[data-open-journey-map]:visible').filter(has_text='全程地圖')
+    controls=page.locator('[data-open-journey-map]:visible').filter(has_text=re.compile('全程地圖|預覽地圖'))
     assert controls.count(), 'Missing original map-only control'
     return controls.first
 
@@ -190,25 +191,27 @@ def close_native(page, before, evidence, phase, *, just_started=False):
 
 def pick_transfer(page,evidence):
     page.goto(BASE,wait_until='networkidle')
-    page.locator('[data-place=jp]').click()
+    enter_japan_picker(page)
     no_false_start(page,'Japan without endpoints')
-    page.locator('[data-map-open]').click()
     frame=nav.map_frame(page)
     nav.choose_map_station(frame,'湯島','#pick-origin')
     nav.choose_map_station(frame,'広尾','#pick-destination')
     expect(page.locator('.station-map-dialog')).to_have_count(0)
-    page.wait_for_timeout(250)
     no_false_start(page,'unapplied transfer endpoints')
-    page.locator('[data-journey-transfer]').click()
+    transfer_options(page)
     options=page.locator('button[data-auto-route]').evaluate_all("es=>es.filter(e=>/^\\d+$/.test(e.dataset.autoRoute)).map(e=>({id:e.dataset.autoRoute,text:e.innerText}))")
     evidence['offeredItineraries']=options
     no_false_start(page,'unapplied route alternatives')
     offered_names=page.locator('[data-auto-route=options] [data-auto-route-station]').evaluate_all('es=>es.map(e=>e.dataset.autoRouteStation)')
+    if page.locator('[data-simple-route-start]').count():
+        proposal=page.locator('[data-auto-route=options] .simple-route-proposal').first
+        for name in ['湯島','霞ヶ関','広尾']:
+            expect(proposal).to_contain_text(name)
+        evidence['selectedItinerary']={'id':'0','expectedStops':nav.EXPECTED,'interchange':'霞ヶ関','staging':'unapplied proposed map reference; exact stops asserted from original preview'}
+        return nav.EXPECTED
     assert offered_names==nav.EXPECTED, f'Displayed offer is not the explicit expected 霞ヶ関 itinerary: {offered_names}'
-    # The original apply button says only "用這條路線"; its route identity is
-    # supplied by its actual displayed station rows, not the button label.
     evidence['selectedItinerary']={'id':'0','displayedStops':offered_names,'interchange':'霞ヶ関'}
-    page.locator('[data-auto-route=options] button[data-auto-route="0"]').click()
+    apply_route(page)
     expect(page.locator('[data-auto-route="current"]')).to_contain_text('第 1/2 段')
     names=page.locator('[data-auto-route-station]').evaluate_all('es=>es.map(e=>e.dataset.autoRouteStation)')
     assert names==nav.EXPECTED,names
@@ -228,7 +231,8 @@ def exercise(page,width,case,evidence):
     # Ordinary decision controls may scroll naturally; no manual scroll/reset
     # is done here. Test the actual first visible viewport after that decision.
     assert ready['watches']==0 and not ready['gps'], 'Route selection requested native GPS'
-    evidence['readyShortcut']=in_view(page,'[data-jtr-map-quick=start]')
+    start_selector='[data-auto-route="0"][data-simple-route-start]' if case=='transfer' and page.locator('[data-simple-route-start]').count() else '[data-jtr-map-quick=start]'
+    evidence['readyShortcut']=in_view(page,start_selector)
     assert not page.locator('[data-jtr-map-quick=open]:visible').count()
     page.screenshot(path=str(QA/f'{case}-{width}-ready.png'))
     # A separate context supplies the existing map-only reference. The actual
@@ -250,13 +254,13 @@ def exercise(page,width,case,evidence):
             direct.catalog_segment(reference_page,reference['journey'])
             assert reference['journey']['legs'][0]['pathId']==direct.SERVICE_ID,reference['journey']['legs']
         else:
-            assert not reference['journey'].get('proposed'), 'Shortcut would be using unapplied proposal'
+            assert bool(reference['journey'].get('proposed')) == bool(reference_page.locator('[data-simple-route-start]').count()), 'Reference proposal/applied status does not match real decision UI'
             evidence['chosenPathIds']=[leg['pathId'] for leg in reference['journey']['legs']]
         close_native(reference_page,reference_ready,evidence,'previewBack')
     finally:
         reference_context.close()
     assert state(page)==ready, 'Reference collection affected independent cold shortcut context'
-    evidence['startTap']=tap_shortcut(page,'start')
+    evidence['startTap']=tap_shortcut(page,'start',start_selector)
     expect(page.locator('[data-ride=on]')).to_be_visible()
     started=map_signature(page,names,legs);evidence['startedMap']=started
     active=state(page)
@@ -294,15 +298,15 @@ def exercise(page,width,case,evidence):
 def negative(page,evidence):
     page.goto(BASE,wait_until='networkidle')
     phases=[no_false_start(page,'homepage')]
-    page.locator('[data-place=jp]').click();phases.append(no_false_start(page,'Japan no route'))
-    page.locator('[data-map-open]').click();frame=nav.map_frame(page)
+    enter_japan_picker(page);phases.append(no_false_start(page,'Japan no route'))
+    frame=nav.map_frame(page)
     nav.choose_map_station(frame,'湯島','#pick-origin')
     # The actual picker remains open while the origin alone is selected.
     phases.append(no_false_start(page,'origin only; destination absent'))
     nav.choose_map_station(frame,'広尾','#pick-destination')
     expect(page.locator('.station-map-dialog')).to_have_count(0)
     phases.append(no_false_start(page,'endpoints without applied transfer'))
-    page.locator('[data-journey-transfer]').click()
+    transfer_options(page)
     options=page.locator('button[data-auto-route]').evaluate_all("es=>es.filter(e=>/^\\d+$/.test(e.dataset.autoRoute)).map(e=>({id:e.dataset.autoRoute,text:e.innerText}))")
     assert options,'No real proposed route available for negative test'
     phases.append(no_false_start(page,'proposed alternatives not selected'))

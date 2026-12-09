@@ -1,0 +1,106 @@
+/* Simple original-host journey flow. No picker/map/fullscreen/GPS styling. */
+.app .simple-secondary {
+  margin: .35rem .65rem;
+  padding: .15rem .65rem;
+  border: 1px solid #b8c9ce;
+  border-radius: 10px;
+  background: #fff;
+  min-width: 0;
+}
+.app .simple-secondary > summary {
+  min-height: 44px;
+  padding: .45rem .1rem;
+  color: #345264;
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 700;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.app .simple-secondary > summary:focus-visible,
+.app .simple-route-proposal button:focus-visible {
+  outline: 3px solid #bf6b00;
+  outline-offset: 3px;
+}
+.app .simple-secondary .top { margin: 0; }
+.app .journey-edit.simple-secondary,
+.app .journey-more.simple-secondary,
+.app .ride-toolbar .simple-secondary { margin-inline: 0; }
+.app .ride-toolbar .simple-secondary { margin-inline-start: auto; }
+.app .simple-route-options {
+  padding: .55rem;
+  background: #fff;
+  min-width: 0;
+}
+.app .simple-route-options > .auto-route-title {
+  margin: .15rem 0 .65rem;
+  font-size: 1.4rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.app .simple-route-proposal {
+  border: 1px solid #9db8b2;
+  border-radius: 12px;
+  padding: .65rem;
+  margin-block: .55rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app .simple-route-proposal h3 {
+  font-size: 1.12rem;
+  line-height: 1.35;
+  margin: 0 0 .55rem;
+  color: #153e38;
+}
+.app .simple-route-summary {
+  padding-inline-start: 1.4rem;
+  margin: .35rem 0 .6rem;
+}
+.app .simple-route-summary li { margin-block: .5rem; padding-inline-start: .1rem; }
+.app .simple-route-summary :is(strong,span) { display: block; line-height: 1.4; }
+.app .simple-route-summary strong { font-size: 1rem; }
+.app .simple-route-walk { color: #5b450e; font-size: .95rem; }
+.app .simple-route-proposal .auto-route-apply {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  padding: .65rem .45rem;
+  margin-top: .6rem;
+  white-space: normal;
+  font-size: 1.08rem;
+  line-height: 1.4;
+  background: #086556;
+  color: #fff;
+  border: 2px solid #064d43;
+  border-radius: 10px;
+}
+.app .simple-route-proposal .jtr-journey-map-button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: .3rem;
+  white-space: normal;
+  line-height: 1.4;
+}
+/* Keep the original Stop dock prominent, not an idle duplicate GPS dock. */
+.app .dock:has(> .simple-secondary) {
+  position: static;
+  padding: .2rem 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app .dock > .simple-secondary { width: 100%; }
+.app .place-pick[data-place="jp"] {
+  border: 2px solid #71bcaa;
+  background: #d2f3e8;
+  color: #073f36;
+  font-weight: 850;
+  min-height: 64px;
+}
+@media (max-width: 380px) {
+  .app .simple-route-options { padding: .35rem; }
+  .app .simple-route-proposal { padding: .5rem; }
+  .app .simple-secondary { margin-inline: .45rem; padding-inline: .5rem; }
+}

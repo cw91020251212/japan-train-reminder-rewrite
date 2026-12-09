@@ -13,7 +13,8 @@ EXPECT_BASELINE=1 asserts the old contrast: gutter moves the OUTER scroller,
 blank/label do not. Default asserts all three move it in both directions.
 Every drag is CDP touchStart, 180ms held, 20 spaced touchMove, touchEnd.
 Only initial positioning writes native scrollTop; no styles, assets, route,
-GPS, listeners, dispatchEvent, network overrides, or handler modifications.
+app listeners, dispatchEvent, network overrides, or handler modifications.
+Only native geolocation is mocked for combined proposal Start/Stop setup.
 Each width gets an independent fresh mobile Chromium context. JSON evidence
 is printed even on assertion failures; SHOTS optionally saves PNG and JSON.
 """
@@ -22,6 +23,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from browser_compat import enter_japan_picker, open_picker, transfer_options, apply_route, reveal, start_reminder, confirm_pick
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,28 +38,30 @@ NAMES = ['神田', '秋葉原', '小伝馬町', '人形町', '茅場町', '八�
 
 
 def setup(page):
+    # Only native geolocation is simulated for combined proposal setup/Stop.
+    page.add_init_script(nav.MOCK)
     page.goto(BASE, wait_until='networkidle', timeout=45000)
-    page.locator('[data-place="jp"]').tap()
-    page.locator('[data-map-open]').tap()
+    enter_japan_picker(page)
     frame = nav.map_frame(page)
     # 神田 also has valid 中央線快速 identities. Exercise the original rider's
     # 山手線→日比谷線 trip explicitly instead of taking the first same-name line.
     frame.locator('#station-search').fill('神田')
     frame.get_by_role('button', name='搜尋車站', exact=True).click()
     frame.locator('#search-results button').filter(has=frame.locator('span').get_by_text('神田', exact=True)).filter(has_text='山手線').first.click()
-    expect(frame.locator('#selected-name')).to_have_text('神田')
-    frame.locator('#line-panel-summary').click()
-    choices = frame.locator('#line-chooser option').evaluate_all('(es)=>es.map(e=>[e.value,e.textContent])')
-    yamanote = [value for value, label in choices if '山手線' in label and '東日本旅客鉄道' in label]
-    assert len(yamanote) == 1, choices
-    frame.locator('#line-chooser').select_option(yamanote[0])
-    frame.locator('#pick-origin').click()
+    if frame.locator('body').evaluate("e=>e.classList.contains('journey-picker')"):
+        confirm_pick(frame, '神田', '#pick-origin', 'x9042:map-index:29')
+    else:
+        expect(frame.locator('#selected-name')).to_have_text('神田')
+        frame.locator('#line-panel-summary').click()
+        choices = frame.locator('#line-chooser option').evaluate_all('(es)=>es.map(e=>[e.value,e.textContent])')
+        yamanote = [value for value, label in choices if '山手線' in label and '東日本旅客鉄道' in label]
+        assert len(yamanote) == 1, choices
+        frame.locator('#line-chooser').select_option(yamanote[0])
+        frame.locator('#pick-origin').click()
     nav.choose_map_station(frame, '広尾', '#pick-destination')
     expect(page.locator('.station-map-dialog')).to_have_count(0)
-    page.wait_for_timeout(250)
-    if page.locator('[data-journey-transfer]').count():
-        page.locator('[data-journey-transfer]').tap()
-    page.locator('[data-auto-route="0"]').tap()
+    transfer_options(page)
+    apply_route(page)
     expect(page.locator('[data-auto-route="current"]')).to_contain_text('第 1/2 段')
     actual = page.locator('[data-auto-route-station]').evaluate_all('(es)=>es.map(e=>e.dataset.autoRouteStation)')
     assert actual == NAMES, ('wrong itinerary', actual)
@@ -198,7 +202,13 @@ def test_tap_back(page,outer,width,evidence):
     label.scroll_into_view_if_needed()
     page.wait_for_timeout(150)
     before = snapshot(page,outer)
+    # Locator tap can adjust a partly obscured row after initial positioning.
+    # Back must restore the actual trusted input point, not its earlier scroll.
+    page.evaluate("outer=>{window.jtrSwipeInput=null;addEventListener('pointerdown',()=>{window.jtrSwipeInput={page:scrollY,outer:outer.scrollTop,inner:document.querySelector('.auto-route-viewport').scrollTop}},{capture:true,once:true})}",outer)
     label.tap()
+    finger=page.evaluate('window.jtrSwipeInput')
+    assert finger is not None, 'No actual pointer input on the station label'
+    before.update(finger)
     panel = page.locator('[data-station-preview][open]')
     expect(panel).to_be_visible()
     expect(panel.locator('#station-preview-title')).to_have_text('八丁堀')
