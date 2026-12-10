@@ -1,7 +1,8 @@
 import { buildMapData, searchMapPoints, findMapPoint, distanceMeters, routeStations } from './map-data.js';
 import { selectableCatalog, resolveSelection, exactContext } from './selection-identity.mjs?v=journey-map-v1';
 import { assignCompanyColors } from './map-presentation.mjs?v=route-map-assets-20261208-g1';
-import { PREFECTURES, prefectureAt } from './prefectures.mjs?v=route-map-assets-20261208-g1';
+import { createNationalPicker, hubs, pickerVisible } from './national-map.mjs?v=pref-map-v1';
+import { PREFECTURES } from './prefectures.mjs?v=route-map-assets-20261208-g1';
 import { stationListVisible } from './line-list.mjs?v=route-map-assets-20261208-g1';
 
 const params = new URLSearchParams(location.search);
@@ -39,6 +40,34 @@ let trackLayer, markerLayer;
 let locating = false;
 let cityAnchors = [];
 let stationsByPrefecture = new Map();
+let prefCodes = {}, regionalFocus = null;
+const nationalMode = mapFirst || !embedded || params.has('wrapperBack');
+const explicitView = ['origin','destination','fixedOrigin'].some(key=>params.get(key)) || validSharedView();
+let nationalPicker;
+function validSharedView() {
+  const c=params.get('center')?.split(',').map(Number), z=Number(params.get('zoom'));
+  return c?.length===2 && c.every(Number.isFinite) && Math.abs(c[0])<=85 && Math.abs(c[1])<=180 && z>=4 && z<=18;
+}
+function enterLocalArea(area, fix, match) {
+  const stations=stationsByPrefecture.get(area.name) || [];
+  if (!map || !stations.length) return null;
+  const hubName=hubs[Number(area.code)-1];
+  const hub=stations.find(p=>p.name===hubName) || stations[0];
+  regionalFocus=hub.id;
+  let center=hub, note=`${area.label} · ${hub.name}站一帶，可拖動地圖揀站。`;
+  if (fix && match?.hasLocalStations) {
+    const nearest=stations.reduce((best,p)=>distanceMeters(fix,p)<distanceMeters(fix,best)?p:best,stations[0]);
+    // Keep a tappable rail station in view even if the OS fix is a few km from tracks.
+    regionalFocus=nearest.id; const d=distanceMeters(fix,nearest); center=d<400?fix:nearest;
+    note=`按定位估計，你喺${area.label}。最近係${nearest.name}站，約 ${d<1000?Math.round(d)+' 米':(d/1000).toFixed(1)+' 公里'}。`;
+  } else if (fix) note=`按定位估計，你喺${area.label}。附近 3 公里未見收錄車站，先顯示${hub.name}站一帶。`;
+  if (mapFirst) {setMapFirstPanel('tools',false);setMapFirstPanel('selection',false);}
+  // Re-measure a retained dialog after it opens before storing its first local view.
+  map.invalidateSize({pan:false});lastMapSize=map.getSize();
+  map.setView([center.lat,center.lng],13,{animate:false}); rememberMapView(); renderTracks();renderStations();
+  $('prefecture-toggle').textContent=`都道府縣 · ${area.name}`; status(note);
+  return {note};
+}
 let originRoutes = [];
 let activeRoute = null;
 let originRoute = null;
@@ -372,6 +401,7 @@ function showPrefecture(prefecture) {
     return;
   }
   map.fitBounds(L.latLngBounds(points.map((point) => [point.lat, point.lng])).pad(0.15), { maxZoom: 11 });
+  nationalPicker?.syncRegion(prefecture.name);
   status(`已移到${prefecture.name}。`);
   $('prefecture-toggle').textContent = `都道府縣 · ${prefecture.name}`;
 }
@@ -802,6 +832,7 @@ $('undo-pick').addEventListener('click', () => {
 });
 
 function selectPoint(point, move = false, keepResults = false) {
+  nationalPicker?.dismissNote();
   selectionError();
   picked = point;
   pickedService = null;
@@ -838,7 +869,7 @@ function stationMarker(point, showLabel) {
   const marker = L.marker([point.lat, point.lng], {
     icon: L.divIcon({ html: node, className: `station-marker${point.id === picked?.id ? ' picked' : ''}${point.id === origin?.id ? ' origin' : ''}`, iconSize: null, iconAnchor: [6, 6] }),
     title: point.name, alt: point.name, keyboard: true, riseOnHover: true,
-    zIndexOffset: point.id === picked?.id ? 1000 : 0,
+    zIndexOffset: point.id === picked?.id ? 1600 : point.id === regionalFocus ? 1100 : 0,
   });
   const tooltip = document.createElement('span');
   tooltip.textContent = point.name;
@@ -862,7 +893,7 @@ function boxesOverlap(a, b) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 function renderStations() {
-  if (!data || !map) return;
+  if (!data || !map || nationalPicker?.showing) return;
   if (mapFirst && (!map.getContainer().clientWidth || !map.getContainer().clientHeight)) return;
   markerLayer.clearLayers();
   markers.length = 0;
@@ -870,7 +901,7 @@ function renderStations() {
   const visible = data.points.filter((point) => bounds.contains([point.lat, point.lng])
     && pointHasVerifiedGeometry(point));
   const zoom = map.getZoom();
-  const pinned = visible.filter((point) => point.id === picked?.id || point.id === origin?.id);
+  const pinned = visible.filter((point) => point.id === picked?.id || point.id === origin?.id || point.id === regionalFocus);
   const rest = visible.filter((point) => !pinned.includes(point));
   const labelBoxes = [];
   const canLabel = (point, screen, force = false) => {
@@ -921,7 +952,7 @@ function renderStations() {
   }
 }
 function renderTracks() {
-  if (!data || !map || !trackLayer) return;
+  if (!data || !map || !trackLayer || nationalPicker?.showing) return;
   if (mapFirst && (!map.getContainer().clientWidth || !map.getContainer().clientHeight)) return;
   trackLayer.clearLayers();
   if (!$('show-tracks').checked) {
@@ -1518,33 +1549,40 @@ $('locate').addEventListener('click', () => {
   locating = true;
   $('locate').disabled = true;
   status('正在找你的位置…');
-  navigator.geolocation.getCurrentPosition((position) => {
-    locating = false;
-    $('locate').disabled = false;
+  const revision=nationalPicker?.revision;
+  navigator.geolocation.getCurrentPosition(async (position) => {
+    let match;
+    try { match=await nationalPicker?.checkFix(position); }
+    finally { locating=false; $('locate').disabled=false; }
+    if (nationalPicker && (revision!==nationalPicker.revision || !pickerVisible() || nationalPicker.showing)) return;
+    if (match && !match.ok) {status('未能定位到日本嘅地區，請喺全國地圖揀地區。');return;}
     map.setView([position.coords.latitude, position.coords.longitude], 14);
+    const area=match && PREFECTURES[Number(match.prefCode)-1];
+    if(area)nationalPicker.syncRegion(area.name);
     status('已移到你附近。');
   }, () => {
     locating = false;
     $('locate').disabled = false;
     status('未能定位；可選都道府縣、找站名或拖動地圖。');
-  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
 });
 
 async function init() {
   if (!window.L) throw new Error('地圖程式未載入，請重新開啟。');
-  const responses = await Promise.all([fetch('../data/lines.json?v=journey-map-v1'), fetch('../data/stations.json?v=journey-map-v1'), fetch('../data/lite-stations.json?v=journey-map-v1')]);
+  const responses = await Promise.all([fetch('../data/lines.json?v=journey-map-v1'), fetch('../data/stations.json?v=journey-map-v1'), fetch('../data/lite-stations.json?v=journey-map-v1'), fetch('./station-prefectures.json')]);
   if (responses.some((response) => !response.ok)) throw new Error('車站資料未載入，請重新開啟。');
-  const [lines, catalog, lite] = await Promise.all(responses.map((response) => response.json()));
+  const [lines, catalog, lite, codeIndex] = await Promise.all(responses.map((response) => response.json()));
   reminderCatalog = selectableCatalog(catalog, lite);
   data = buildMapData(lines, catalog);
   if (!data.points.length) throw new Error('沒有可顯示的車站座標。');
   stationsByPrefecture = new Map(PREFECTURES.map((item) => [item.name, []]));
+  prefCodes=codeIndex;
   for (const point of data.points) {
-    const prefecture = prefectureAt(point.lat, point.lng);
+    const prefecture = PREFECTURES[Number(prefCodes[point.id])-1];
     if (prefecture) stationsByPrefecture.get(prefecture.name).push(point);
   }
   cityAnchors = ['東京','横浜','大阪','京都','名古屋','札幌','博多','広島','福山','徳島','高松','仙台','金沢','長野','新潟','岡山','松山','鹿児島中央','那覇'].map((name) => findMapPoint(data.points, name)).filter(Boolean);
-  const defaultPoint = findMapPoint(data.points, '東京') || data.points[0];
+  const defaultPoint = nationalMode ? {lat:37,lng:138} : (findMapPoint(data.points, '東京') || data.points[0]);
   // Leaflet's Canvas renderer sets dash lengths but ignores dashOffset; apply it around each stroke.
   const OffsetCanvas = L.Canvas.extend({
     _fillStroke(ctx, layer) {
@@ -1554,7 +1592,7 @@ async function init() {
       finally { ctx.lineDashOffset = previousOffset; }
     },
   });
-  map = L.map('map', { preferCanvas: true, renderer: new OffsetCanvas(), minZoom: 4, maxZoom: 18 }).setView([defaultPoint.lat, defaultPoint.lng], 13);
+  map = L.map('map', { preferCanvas: true, renderer: new OffsetCanvas(), minZoom: 4, maxZoom: 18 }).setView([defaultPoint.lat, defaultPoint.lng], nationalMode ? 5 : 13);
   if (mapFirst) map.zoomControl.setPosition('bottomleft');
   lastMapSize = map.getSize();
   window.addEventListener('resize', preserveMapViewAfterLayoutChange);
@@ -1612,7 +1650,7 @@ async function init() {
   }
   const initialPoint = origin || picked || confirmedDestination || defaultPoint;
   let initialCenter = [initialPoint.lat, initialPoint.lng];
-  let initialZoom = origin || picked || confirmedDestination ? 14 : 13;
+  let initialZoom = origin || picked || confirmedDestination ? 14 : nationalMode ? 5 : 13;
   const requestedCenter = params.get('center')?.split(',').map(Number);
   const requestedZoom = Number(params.get('zoom'));
   if (requestedCenter?.length === 2
@@ -1650,4 +1688,6 @@ async function init() {
   } else status(fixedOriginName ? `已保留起站「${fixedOriginName}」。點選落車站。` : selectionPurpose === 'origin' ? '點選上車站，再按「設為起站」。' : '點選落車站。');
 }
 setupMapFirst();
-init().catch((error) => { status(error.message || '地圖未能載入，請重新開啟。'); $('locate').disabled = true; });
+if (nationalMode) nationalPicker=createNationalPicker({initial:!explicitView,selectArea:enterLocalArea,
+  onOverview:()=>{if(mapFirst){setMapFirstPanel('tools',false);setMapFirstPanel('selection',false);}}});
+init().then(()=>nationalPicker?.ready(data.points, prefCodes)).catch((error) => { nationalPicker?.fail();status(error.message || '地圖未能載入，請重新開啟。'); $('locate').disabled = true; });

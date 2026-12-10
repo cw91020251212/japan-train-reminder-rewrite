@@ -29,8 +29,9 @@
   <link rel="stylesheet" href="../leaflet/leaflet.css">
   <link rel="stylesheet" href="./map-picker.css?v=simple-journey-v1">
   <link rel="stylesheet" href="./map-first.css?v=map-route-compact-v3">
+  <link rel="stylesheet" href="./national-map.css?v=pref-map-v1">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=map-route-compact-v2" type="module"></script>
+  <script src="./map-picker.js?v=pref-map-v1" type="module"></script>
   <script src="../route-auto.js?v=route-choice-v1" defer></script>
 <script src="./return-link.js?v=station-back-v1" defer></script>
 </head>
@@ -42,6 +43,19 @@
     <p id="map-status" role="status" aria-live="polite">正在載入車站…</p>
   </header>
   <main id="map" aria-label="可拖動及縮放的日本車站地圖"></main>
+  <section id="jp-overview" aria-label="全日本都道府縣地圖" hidden>
+    <header class="jp-top">
+      <label class="jp-pref-field"><span class="sr-only">按名稱選都道府縣</span><select id="jp-pref-select"><option value="">選都道府縣</option></select></label>
+      <a id="jp-standalone-back" href="../" aria-label="返回提醒器">返回</a>
+    </header>
+    <div id="jp-pref-figure" aria-label="可點選嘅日本全國地圖"></div>
+    <div class="jp-overview-foot"><p id="jp-map-guide">撳地圖揀都道府縣，再揀車站。</p>
+      <button type="button" id="jp-locate"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>用我位置搵站</button>
+      <p id="jp-locate-note" role="status" aria-live="polite">開啟手機定位（GPS），可以直接睇附近車站。</p>
+    </div>
+  </section>
+  <button type="button" id="jp-region-return" hidden aria-label="返回全日本地圖，更改都道府縣"><span id="jp-region-name"></span><span class="jp-switch">全日本地圖</span></button>
+  <p id="jp-local-note" role="status" hidden></p>
   <footer class="selection">
     <div id="journey-heading" hidden><strong id="journey-stage" tabindex="-1" aria-live="polite"></strong><p id="journey-guide"></p></div>
     <div class="selection-fields">

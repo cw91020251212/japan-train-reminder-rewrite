@@ -1,0 +1,50 @@
+Japan prefectures map
+=====================
+
+Applies to: route-map/japan-prefectures.svg
+
+Source: Japan prefectures.svg, Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Japan_prefectures.svg
+Original SVG download:
+https://upload.wikimedia.org/wikipedia/commons/d/db/Japan_prefectures.svg
+Source version: 15 August 2021, 07:45 UTC; retrieved 10 December 2026.
+
+Author: Andreasl01. The source credits Golbez for the original
+Japan prefectures.png and uses elements from Regions and Prefectures
+of Japan.svg. The latter credits TheOtherJesse as its vector author,
+and its PNG predecessor credits Bobo12345. Wikimedia Commons lists
+these regional map predecessors as public domain.
+
+License: Creative Commons CC0 1.0 Universal Public Domain Dedication.
+https://creativecommons.org/publicdomain/zero/1.0/
+Legal code:
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+The source's license statement says the person who associated the
+work with CC0 dedicated it to the public domain by waiving copyright
+and related rights worldwide, to the extent allowed by law. The work
+may be copied, modified, distributed and performed, including for
+commercial purposes, without asking permission.
+
+Predecessor pages:
+https://commons.wikimedia.org/wiki/File:Regions_and_Prefectures_of_Japan.svg
+https://commons.wikimedia.org/wiki/File:Regions_and_Prefectures_of_Japan.png
+https://commons.wikimedia.org/wiki/File:Japan_prefectures.png
+
+The Japan prefectures.png predecessor credits Shigenobu AOKI as the
+copyright holder and states that anyone may use it for any purpose,
+including unrestricted redistribution, commercial use and modification.
+
+Adaptations for this application: reconstructed closed prefecture polygons
+from the source coastlines and administrative borders; joined small border
+endpoint gaps; sampled and simplified curves; changed the palette and sea
+background; removed numbered labels and leader lines; added official
+01–47 prefecture codes, accessible names, and representative point anchors;
+and enlarged Okinawa into a right-bottom inset with a full inset hit area.
+Sado remains part of Niigata and Awaji remains part of Hyogo. Minor offshore
+islands absent from the source outline are omitted. This is a selection
+overview, not a surveying or navigation map.
+
+The adapted geometry and styling are also dedicated to the public domain
+under CC0 1.0 Universal. No attribution is required by CC0; this notice
+retains provenance for maintenance.

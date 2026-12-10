@@ -1,0 +1,93 @@
+Prefecture lookup and runtime boundary data
+==========================================
+
+Files: station-prefectures.json, pref-bounds.json
+Generated for Tripnote on 2026-12-10; these are adaptations, not MLIT originals.
+
+Source: 国土交通省「国土数値情報（行政区域データ）」2019-01-01,
+N03-190101_GML, dissolved and simplified to a 5-metre interval by Fabio Crisci.
+Official source and terms:
+https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-v2_3.html
+https://nlftp.mlit.go.jp/ksj/other/agreement.html
+As accessed 2026-12-10, MLIT's site applies the Public Data License 1.0,
+except where individual content specifies otherwise. Preserve this source
+attribution and the adaptation notice when redistributing these derived files.
+Public Data License 1.0:
+https://www.digital.go.jp/resources/open_data/public_data_license_v1.0
+
+Intermediate high-resolution source:
+https://github.com/piuccio/open-data-jp-prefectures-geojson
+Pinned commit: 513fb852832c99470e16b95a30ddd68bf3469dc0
+File: output/prefectures.geojson
+SHA-256: c12ec2656d13fe9c59237e742274fbc072e6b4a540de3cc41d432042aef7bace
+That project's MIT notice is reproduced below. Its software license does not
+replace the official source's data terms.
+
+station-prefectures.json is {canonicalPointId: "01", ...}, with zero-padded
+JIS prefecture codes 01 through 47. It covers the exact canonical points returned
+by the current production buildMapData(lines, catalog), including blocked stops.
+Station identity/coordinate inputs retain their existing source attribution in
+../data/README.md. No rideability or route data is changed.
+
+Prefectures are assigned by point-in-polygon using the high-resolution source.
+The sole coastal tolerance assignment is p1278:004251 / 大井競馬場前 -> "13":
+its coordinate is 1.44 metres outside Tokyo's polygon, with the nearest competing
+prefecture more than one kilometre away. The generator accepts an unmatched
+point only within 10 metres of a unique prefecture and with every competing
+prefecture at least one kilometre away; otherwise it fails rather than guessing.
+Overlapping/border matches likewise fail. All 8,692 points and all 47 prefectures
+are covered, including 19 Okinawa points. City and border station anchors are
+asserted in the builder.
+
+pref-bounds.json is {code: [polygon, ...], ...}; each polygon is
+[outerRing, ...holeRings], and each ring is a closed array of [longitude, latitude]
+pairs. Retain this extra polygon/ring nesting when parsing. For point-in-polygon,
+a point must be inside an outer ring and outside every hole ring; multiple
+prefecture matches should remain unknown rather than be selected by code order.
+
+The runtime file is a separate, lower-resolution adaptation. Topology-preserving
+Douglas-Peucker simplification uses 0.002 degrees (roughly 170-220 metres), then
+coordinates are rounded to 5 decimal places (roughly one metre). Rocks/slivers
+and holes below 1,000 square metres are omitted. This retains 9,962 polygon
+components, including inhabited remote islands: Rishiri, Rebun, Hachijojima,
+Chichijima, Hahajima, Tsushima, Fukue, Amami, Tokunoshima, Ishigaki, Iriomote,
+Yonaguni and Minamidaito are asserted as geographic anchors. Hokkaido interior
+and clear outside-Japan points are also asserted.
+
+General GPS classification near coasts or prefectural borders is approximate;
+position accuracy and these simplified boundaries can cross either side. Use
+the high-resolution station lookup when identifying a known station. For generic
+GPS, treat points within about 250 metres of a runtime border/coast conservatively
+instead of claiming an exact administrative result. Do not classify a nearby
+outside-Japan coordinate solely from a nearest-station guess. The source is dated
+2019, so later reclamation and boundary revisions may not be represented.
+
+Regeneration: python3 tools/build-station-prefectures.py
+Build-only dependencies: shapely==2.2.0, pyproj==3.8.0, Python 3 and Node.js.
+The full 71 MB source is cached outside the repository, not shipped to browsers.
+For offline regeneration: pass --source /path/to/prefectures.geojson; its hash
+must match the pinned SHA-256 above. No browser-side package is required.
+
+MIT license of the intermediate source
+-------------------------------------
+
+The MIT License (MIT)
+Copyright (c) 2019 Fabio Crisci
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
+OR OTHER DEALINGS IN THE SOFTWARE.
