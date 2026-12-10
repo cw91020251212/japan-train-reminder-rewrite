@@ -1,69 +1,99 @@
-# 到站提醒｜原站更新與技術交接
+# 日本到站提醒｜產品理念與維護交接
 
-2026-12-10 · Manus AI · [原 GitHub Pages](https://cw91020251212.github.io/japan-train-reminder-rewrite/)。日本選單新增 Gemini 網頁讀票備援。入口誤觸的歷史發布紀錄為 [`48276356976`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48276356976)，對應 [`850ee38`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/850ee38c810301f0c6e775de9e684c817dae0d74)。
+## 這個軟件要幫誰做到甚麼？
 
-現行讀票：請從[車票直接用嚟設定行程](ticket-action-handoff.md)接手。只把可用證據交給規劃器，取消純抄錄畫面。功能已由 [GitHub Pages `48374958072`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48374958072) 發布。
+一個不懂日文的旅客，拖着行李到了一個陌生車站。列車快到，他可能認得目的地，卻不知道自己在哪個縣、眼前是哪條線，也未必打得出日文站名。他需要在月台上弄清楚「我在哪個站上車、在哪個站下車、中途要不要轉車」，上車後能在該準備轉車或下車時得到提醒。**能不能讓這個人及時做對下一步，是判斷改動好壞的最終標準。**
 
-Gemini 功能版本 [`c035581`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/c03558142657d05fcb065cf27f7af1d418b7fe23) 的 [Pages 發布 `48359291210`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48359291210) 已成功。[正式站讀票驗收](ticket-ocr-handoff.md#gemini-備援點樣驗)分開記錄了貼回合成文字與本機實際讀圖；兩者都沒有使用乘客實票或登入 Gemini。
+分工也要清楚。找附近站、辨認車站屬哪個縣、查兩站之間有沒有可行路線，這些事由程式用已有資料處理。究竟身在哪個月台、要去哪裏、是否採用這個方案、何時開始提醒，這些選擇留給乘客。少撳一下有價值；如果省掉的是一次防止上錯車的確認，反而不值得。
 
-## 從原站接手
+### 遇到設計取捨，怎樣判斷？
 
-倉庫是 `cw91020251212/japan-train-reminder-rewrite`，GitHub Pages 仍由 `main` 根目錄 `/` 發布。保留原網址 `/japan-train-reminder-rewrite/` 和 `.nojekyll`。[已移除的獨立 Railmate](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/9787d5071c90c1080ab09f148f2d540c70840c24) 不是維護入口，不要重新上架或將原網址導向它。香港版繼續由 `hk/` 提供；其 [Service Worker](../hk/sw.js) 在香港子路徑註冊，不是日本主頁的離線快取。[1]
+| 即使程式「運作正常」，仍可能做錯 | 用乘客結果作準的決定 |
+| --- | --- |
+| 能讀出車票所有文字，卻要乘客自己把站名再輸入一次。 | 讀票沒有替他完成下一步，還浪費趕車時間。現行版已取消拍票、OCR 和 Gemini。日後評估任何輸入，都要說得出程式會把它用在哪個決定。 |
+| 地圖載入成功，但選項遮住半幅圖；或者旅客要先知道日本路線名，才可揀目的地。 | 打開自由選站後，讓人用手指看圖、點真正的站。多線站讓熟路的人預選；不熟路的人先選落車站，再看程式能配出的方案。 |
+| 畫出縣界，但放大到看不見界線便分不出兩邊，或因選了東京就把鄰縣站藏起來。 | 縣界是給旅客認方向，不是限制可去哪裏。所選縣用淡紫底，縣外白底；京急川崎即使在東京圖的白色一側，也能點、能確認，並寫明屬神奈川縣。 |
+| 定位有回應就代選最近站；隧道中估到列車位置，就當作已經到站。 | GPS 不確定時顯示候選或讓人手選，不假裝肯定。畫面應分得出實測和估算；估算不能單獨觸發正式到站提醒。 |
 
-乘客在日本版應能用地圖點選上下車站，不必輸入日文或預計到站時間。行程要顯示中途站、轉車站及目的地，並保留特大字和每按一次返回退一層的操作。短步驟不等於替乘客選站、猜票面方向或自動開始定位。文件可以公開；私人對話、車票原相、訂位碼、QR／條碼及乘客位置不要進倉庫或前台文案。
+**下一手 AI 或開發者：如果現行做法妨礙乘客達到上述目的，先重現乘客在哪一步受阻，再改做法和相應測試。** 不要因為按鈕存在、程式沒報錯或舊測試全綠，就認定設計正確。驗收時從正式入口開始，用小手機實際點站、揀落車站、確認方案、啟動及停止提醒。也要試一次定位被拒或路線配不到：乘客應知道還可以做甚麼，不會被留在死路。
 
-## 重大改動與接手入口
+例如，人形町去汐留：從乘客入口揀人形町做起站，不先指定線路，再揀汐留。程式應列出經新橋轉車的可行方案；乘客看得出在哪裏轉、最後在哪裏落，確認後才開始提醒。另一條測試途徑是拒絕定位後，仍由地圖完成同一個選站流程。
 
-**日本首頁和誤觸（[`61a3bce`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/61a3bce)、[`850ee38`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/850ee38)）。** 首次進入日本自動開地圖的程式已移除。普通入口先顯示「影車票」、「由相簿揀車票」、「地圖自由揀站」和「沿線揀站」。專用 `?open=jp-map` 仍可直接開圖；`?railmap_apply=1` 是選站回填，優先於書籤。進行中的行程仍可返回，不會另開定位。其後重現另一個問題：原「日本」掣下緣和新地圖掣位置相疊，連撳第二下會開圖。修正只在 [`simple-journey.css`](../simple-journey.css) 移開地圖掣，沒有加入開圖延遲。重現座標、測試和發布證據見[日本入口交接](jp-menu-touch-handoff.md)。
+## 現行版本和操作
 
-**選站、行程和全螢幕（[`1ced06c`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/1ced06c)、[`74a1cf8`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/74a1cf8)、[`68bd99b`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/68bd99b)）。** 揀站地圖用來設定上下車站。多個同名或共站月台不能代選，應核對公司、路線、班種和精確站號。沒有直達方案時會列出轉車選項；就緒的方案可一次開始提醒並開原本的彎線地圖。只看「全程地圖」不會開定位。全程圖只畫今程，保留沿途站名，並分開標記起點、終點和轉車站；線形有缺口時標成示意。逐站線路圖的點站是唯讀預覽，紅圈是選中的站，不是手機座標。詳細技術及重跑案例見[行程地圖](journey-only-map.md)、[大字與轉車](passenger-trip-and-large-type.md)。舊版首頁直入地圖的點擊數不可當成現行成績。
+截至 **2026-12-10**，[正式站](https://cw91020251212.github.io/japan-train-reminder-rewrite/)最後驗收的**乘客功能版本**是 [`7c3885e`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/7c3885e687c188ec2cb5d4860e3fdcfd88840795)，[Pages 部署成功紀錄](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48464091709)。本次交接另行提交文件及驗收材料，不改乘客程式。接手時先看 `main` 是否有更新的功能提交。
 
-**定位和手機返回（[`12520ae`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/12520ae)、[`1d952e6`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/1d952e6)）。** 原提醒器擁有定位監聽，預覽、返回、重新開圖及全螢幕不應新增或停止監聽。圖上藍針是實測，琥珀菱形是隧道／斷訊時的推算；缺乏行車依據時可保留灰色的上次位置。推算不能觸發正式提醒或當作已轉車。`original-history.js` 管日本的瀏覽器歷史層；`station-preview.js` 沿用它。香港同類操作由 `hk/panel-back.js` 管理。網站進入隱藏狀態會暫停原定位監聽，回到前景時依原模式恢復；不要把它當成持續背景定位。詳見[逐層返回](diagram-navigation.md)及[定位與隧道推算](journey-only-map.md#行車中藍針係手機定位琥珀菱形係推算)。
+從「日本」可定位找附近站、開全頁地圖或沿線揀站。手動開圖先見日本全國，不預設東京。介面應提醒乘客可開啟定位，也應一直保留手動入口。開圖時如已授權，程式可用瀏覽器提供的位置顯示當地站點；未授權要等乘客撳定位才請求權限。沒有額外 IP 定位，也不自行掃描藍牙。拒絕、境外、誤差過大或接近縣界時仍可手動揀縣。乘客手動操作或關圖後，遲來的定位不能把畫面帶走。
 
-**日文車票辨認（[`e179817`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/e179817)）。** 首頁用 PP-OCRv5，圖片在本機瀏覽器處理，模型由網站下載。首頁入口是主 bundle、`route-map/ticket-parser.js` 和 `ticket-review.js`；`route-map/photo-recognizer.js` 的 Tesseract 是另一個入口。只讀到兩個可信站名時，讓乘客揀正反方向；只印票價或讀不到落車站，可用地圖補站。核對前不交行程給規劃器，也不開定位。區域名不是單一車站，座席憑條或收據也不應當作乘車路線或驗票結果。[OCR 專項交接](ticket-ocr-handoff.md)保留逐圖結果、修補位置和樣票限制；該批瀏覽器結果屬 OCR 版本，不是本次入口修正重跑全部票樣的紀錄。
+全國圖保留已認可的 47 區形狀、分色及沖繩插圖。可雙指放大看繁體縣名，單點名字或色塊進入地方圖；拖圖、縮放不能誤當選縣。地方圖的「睇縣界」顯示附近這片陸地，「返車站」回到原位置和縮放，不清除選站。街道圖保留街名和道路細節。
 
-**Gemini 網頁備援（2026-12-10）。** 日本首頁的「用 Gemini 設定行程」開備援面板，再開 Google 官方網頁。乘客自行附加已遮資料的圖片，把文字回覆貼回本站。本站不代傳相片、不使用 API 金鑰、不把貼回內容寫入持久儲存。現行流程把相符的公司、路線與站點直接交原規劃器，不再引導乘客另作一次「核對路線及停站」。保留本機 OCR、地圖及香港版。兩個 Google 服務的地區、免費限制與私隱條款不同，來源見 [Gemini 備援交接](ticket-ocr-handoff.md#本機讀唔到用免費-gemini-網頁版)。
+選站後，多線車站只開一個小面板：解釋一次「可預選線路，也可先選落車站由程式配線」。不要用重複說明遮住地圖。東京站面板在 320 和 390 像素闊的手機畫面均已縮到 146 像素高；日後若改字級，應重驗乘客是否仍看得到車站，而非硬守這個高度。配線使用收錄的站序，不是即時班次。選站、定位或預覽都不會代乘客啟動提醒。香港版仍在 `hk/`；改日本地圖時不要改香港的入口或離線範圍。[舊版交接](maintenance-before-map-first.md)保留讀票、車資等歷史，不能當成現行需求。
 
-**金額式車票及 Gemini 車資建議（[`342894b`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/342894bac864526c992d7d8e71462fd995a03863)）。** 票面金額在使用地圖後仍會保留，按選定上落車站和公司比較普通紙票價。票價不足顯示差額，站點仍可選。Gemini 指示將票面原文及有來源嘅站點查價分兩段；有本地官價時用本地車資。海鷗線全線以及大阪地鐵、東京 Metro 和 JR 東日本部分站對已入資料庫。主功能已由 [Pages `48368337960`](https://github.com/cw91020251212/japan-train-reminder-rewrite/actions/runs/48368337960) 發布。請按[車資專項交接](ticket-fare-handoff.md)維護來源、日期及驗收。
+## 改了甚麼，從哪個檔案入手
 
-## 已重現問題與下一手優先事項
+以下是原 GitHub 倉庫的提交，不是開發環境的版本編號：
 
-**入口間歇入圖：先分辨實際觸控、網址和歷史。** 同一版本已重現下緣連撳誤觸，中央連撳不會。測試正式站冷開、重新整理及返回地區再單撳時，只見選單。原有瀏覽器「前進」會還原地圖；從香港跨頁返回也可能在記憶體還原整頁，可用 `pageshow.persisted` 區分。[2] 如果新版單撳仍誤開，先記錄當時完整網址、前一步、瀏覽器／主畫面捷徑及是否連撳。尚未確認個別手機當時的成因；不要先叫人清資料或改整套返回程式。寫觸控回歸時用同一屏幕座標重撳，不能只依選擇器點新按鈕。
+| 正式功能提交 | 功能變化 |
+| --- | --- |
+| [`40c41b2`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/40c41b2d346bc93974d18519784dd0a2fd1e6730) | 轉為定位及全頁選站，按落車站配線，移除乘客讀票流程。 |
+| [`1a8d34b`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/1a8d34b99b6592fb462bed643ebf886067260d13) | 由全國 47 區或已授權的位置開始選站。 |
+| [`193393b`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/193393bcf3ba600e2621f3b6da10c1b93ec2b09e) | 加上圖上縣名、觸控縮放、地方行政界線及每站的真實歸屬。 |
+| [`7c3885e`](https://github.com/cw91020251212/japan-train-reminder-rewrite/commit/7c3885e687c188ec2cb5d4860e3fdcfd88840795) | 短虛線改為分開的圓點，所選縣填色、縣外留白。 |
 
-**實機定位及車票仍要驗。** 已有 Chromium 手機尺寸和模擬定位結果，但不是實體 iPhone Safari、Android 相機或車廂 GPS 實測。優先試開屏定位、隧道失準後重新定位、鎖屏／切 App 及回前景時的狀態。隧道重播已見臨時停車會令估算超前；要保留實測與推算的不同標記，亦不要承諾鎖屏仍會提醒。車票優先試首下載、反光、大圖和 HEIC；定位權限拒絕、回前景及辨認失敗均要留有明確的重試或手動地圖入口。
+| 要改的地方 | 主要檔案（相對 GitHub 倉庫根目錄） |
+| --- | --- |
+| 乘客入口、附近站、配線 | [`index.html`](../index.html)、[`nearby-ui.js`](../nearby-ui.js)、[`nearby-core.js`](../nearby-core.js)、[`route-auto.js`](../route-auto.js)、[`route-auto-host.js`](../route-auto-host.js) |
+| 全國圖與觸控 | [`japan-prefectures.svg`](../route-map/japan-prefectures.svg)、[`national-map.mjs`](../route-map/national-map.mjs)、[`pref-zoom.mjs`](../route-map/pref-zoom.mjs) |
+| 地方站點、縣界、圖例 | [`map-picker.js`](../route-map/map-picker.js)、[`map-picker.css`](../route-map/map-picker.css)、[`prefecture-outline.mjs`](../route-map/prefecture-outline.mjs)、[`prefecture-paint.mjs`](../route-map/prefecture-paint.mjs) |
+| 行程位置與推算 | [`journey-live-feed.js`](../journey-live-feed.js)、[`journey-live-estimate.js`](../journey-live-estimate.js)；行程地圖和逐站預覽不是選站地圖。 |
 
-**把真實觸控行程與資料測試分開。** 點得到按鈕不代表按鈕沒被遮住；OCR 讀出字亦不代表路線可套用。改版比較要用同一程、同一起終畫面，分開計點按、捲動、輸入和系統權限。要驗 GPS，用測試記錄建立及清除監聽的次數，不只看畫面文字。地圖斷線時，要分辨已載入的路線和外部底圖；底圖暫時欠一格，不表示需要補造鐵路線形。
+全國 SVG 只用來選區。GPS 分區用 [`pref-location.mjs`](../route-map/pref-location.mjs) 與 [`pref-bounds.json`](../route-map/pref-bounds.json)。車站所屬縣按站點 ID 查 [`station-prefectures.json`](../route-map/station-prefectures.json)；不要用同名、最近城市、包圍矩形或畫面顏色猜。地方顯示輪廓另由 [`pref-outline/01.json` 至 `47.json`](../route-map/pref-outline/) 按縣載入。精細檔失敗才用概略縣界並標明；兩級皆失敗時不畫、不填，也不能留下上一縣的顏色。
 
-## 靜態程式修改及驗收
+縣界用日本國土交通省 **2019-01-01** 的行政區域資料，並非最新測量界址。顯示檔是裸 MultiPolygon 座標陣列：多邊形 → 外環／洞 → `[經度, 緯度]`。資料來源、重建指令、精度與授權見[資料說明](../route-map/pref-outline/README.md)及[授權檔](../route-map/STATION-PREFECTURES-THIRD-PARTY-LICENSES.txt)。
 
-這個 checkout 只有已編譯的日本首頁，沒有受 Git 追蹤的完整 Next.js 原始工程可供 `npm run build`。實際入口由 [`index.html`](../index.html) 載入。若修改主 bundle，先找到對應的 Python 補丁；[`tools/journey-live-feed.test.mjs`](../tools/journey-live-feed.test.mjs) 從固定提交 `68bd99b` 取原 bundle，依次重跑 `patch_live_location.py`、`patch_map_quick_access.py`、`patch_jp_map_bookmark.py`、`patch_simple_journey.py`、`patch_ticket_review.py`、`patch_ticket_fare.py`、`patch_ticket_action.py`。每個補丁跑兩次，輸出須與倉庫內正式 bundle 完全相同。不要使用淺層 clone 做此測試，除非已取回所需的歷史。改工件時要同步核對 `index.html` 或 iframe 中引用的 `?v=`；改已預先渲染的文案時要核對 React 接管後是否一致。
+在 Leaflet 裏，縣界圖層位於鐵路和站點下面，不攔截點擊。鐵路模式用 `#e8e1f2` 填縣內，街道模式改用半透明色。圓點半徑是 `1.8` CSS px，沿弧長每 `7.5` px 取點，點心之間最少留 `6` px，避免彎位疊點。不要改回 `dashArray`，也不要把裁開的線段首尾相連來填色，否則離島之間會出現假陸地。
 
-先在倉庫根目錄開本機預覽，保留 GitHub Pages 子路徑，不然 Next 資源可能回 404：
+## 怎樣重現及驗收
+
+開[正式站多摩川兩岸](https://cw91020251212.github.io/japan-train-reminder-rewrite/route-map/index.html?prefecture=13&center=35.536770,139.704252&zoom=15)。選東京都時，六郷土手在淡紫側；京急川崎在白側，點站顯示神奈川縣，仍可選為上車站。換選神奈川縣後，移回同一河段，兩岸填色應對調，車站身分不變。
+
+![正式站 390 像素闊畫面：淡紫側是東京都六郷土手，白側是神奈川縣京急川崎。](evidence/prefecture-tama-390.png)
+
+**正式站已驗：** `7c3885e` 在 320 及 390 CSS px 的手機視窗通過東京、神奈川和沖繩選站、拖動、縮放及分色測試。另用 Chromium 和 WebKit 核對兩岸畫面，從原網址比對 15 個指定網址的內容。前一版 `193393b` 已在正式站逐一開啟 47 區；圓點版亦在開發環境重跑全國 47 區、手勢及定位案例。
+
+**開發環境已驗：** 畫面不見縣界時，縣內仍有底色，縣外仍是白底。快速換縣、延遲定位、精細資料或兩級資料載入失敗、返回全國，都不會殘留舊縣色。整體回歸亦涵蓋日本直達與轉乘、行程提醒、香港入口、地圖工具、資產及離線行為。
+
+**仍要實地驗：** 地下月台定位精度、鎖屏或切換 App 後的提醒、實際聲響與震動。模擬位置和手機視窗不能代替乘客的真機實測。日本版不能保證首次離線開站；外部街道圖磚失敗與本地鐵路資料失敗應分開診斷。
+
+### 只用 GitHub 倉庫重跑地圖測試
+
+在倉庫根目錄操作，毋須 Manus 帳戶。備 Node.js（本次用 22）、Python 3、Pillow 和 Python Playwright。Chromium 預設執行檔是 `/usr/bin/chromium`，可用 `CHROMIUM_PATH` 指定其他位置。要跑 WebKit，先用 `python3 -m playwright install webkit` 安裝及備齊系統函式庫。跳過的瀏覽器不可記作通過。
 
 ```sh
+node --test route-map/prefecture-paint.test.mjs route-map/pref-location.test.mjs tools/prefecture-qa/pref-border.test.cjs
+
+# 終端一：靜態站要保留 GitHub Pages 的專案子路徑。
 site=$(mktemp -d)
 ln -s "$PWD" "$site/japan-train-reminder-rewrite"
 python3 -m http.server 4199 --bind 127.0.0.1 --directory "$site"
 ```
 
-另開終端，由倉庫根目錄執行。裝好 Node.js、Python Playwright 和 Chromium；`CHROMIUM_PATH` 要指向實際瀏覽器（入口兩項可改路徑；`original-history.browser.py` 目前固定用 `/usr/bin/chromium`）：
-
-```bash
-export BASE=http://127.0.0.1:4199/japan-train-reminder-rewrite/
-export CHROMIUM_PATH=/usr/bin/chromium
-node --test tools/*.test.mjs route-map/*.test.mjs route-map/ticket-parser.test.cjs route-map/tests/*.test.cjs route-map/tests/*.test.mjs
-python3 tools/jp-menu-touch.browser.py
-python3 tools/jp-map-bookmark.browser.py
-python3 tools/original-history.browser.py
-python3 tools/ticket-action.browser.py
-python3 tools/ticket-gemini.browser.py
+```sh
+# 終端二：BASE 只填來源（含埠），不要再加專案子路徑。
+export BASE=http://127.0.0.1:4199
+python3 tools/prefecture-qa/national-map.browser.py
+python3 tools/prefecture-qa/pref-zoom.browser.py
+WIDTH=320 QA=/tmp/pref-border-320 python3 tools/prefecture-qa/pref-border.browser.py
+WIDTH=390 QA=/tmp/pref-border-390 python3 tools/prefecture-qa/pref-border.browser.py
 ```
 
-基線的 150 項 Node 測試在本地通過；行程返回在兩種手機寬度及模擬 GPS 下通過。正式站已重跑入口防誤觸的八組尺寸／字體設定，以及普通入口、地圖書籤和返回。改 OCR、定位或地圖資料時，另按專項文件重跑對應測試。不要把舊版本的瀏覽器驗收或實機經驗標成新版本結果。
+[這組驗收程式](../tools/prefecture-qa/)從乘客入口開圖，會產生結果、截圖與操作記錄。測正式站時改用 `BASE=https://cw91020251212.github.io`。本次交接照上述指令，在公開倉庫的本機副本重跑：24 項 Node 測試全部通過；全國圖 7 組（包括逐一進入 47 區）、縮放與觸控 4 組（包括 WebKit）亦通過。320 和 390 像素闊的手機視窗各通過東京、神奈川和沖繩 3 組案例。
 
-部署前先核對 `origin/main`，只提交與本次修改相干的檔。推送後在 `pages-build-deployment` 找到該提交的 `headSha`，等部署成功，再從原網址讀回首頁和改動資源，核對內容及走一次乘客路徑。需要回退時先定位要撤回的提交，再用新 revert 提交；不要重置整條 `main`。下次更新本報告時，記下版本和部署紀錄、改動檔、成功及失敗的測試、未驗情境，以及一條最短的重現方法。[1]
+## 發佈與下一次交接
 
-## 參考資料
+GitHub Pages 發佈來源是原倉庫 `main` 的根目錄 `/`，保留 `.nojekyll`。若從 Manus 專案修改，網站檔在 `public/japan-train-reminder-rewrite/`，完整工作區回歸入口是 `tests/check-all.sh`。不要用整個工作區覆蓋 GitHub 根目錄或刪掉其 `docs/`、`tools/`；開發環境的 checkpoint 也不是正式發佈。
 
-[1]: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site "GitHub Pages：發布來源與運行紀錄"
-[2]: https://web.dev/articles/bfcache?hl=zh-tw "Chrome：返回／前進快取與 pageshow.persisted"
+1. 取得 `origin/main` 最新提交，整合他人的改動。日本首頁是已編譯的靜態輸出；從 `index.html` 找當下使用的 bundle。改地圖時沿入口、iframe、模組及 CSS 核對 `?v=`，免得快取混入舊版。
+2. 按改動重走乘客旅程。發佈乘客程式前，主動跑全套回歸，包括手機、桌面及香港入口，不要等乘客逐項指定。在結果裏分清正式站測試、模擬及實機實地測試。不要把票相、訂位碼、乘客位置、憑證或個人對話放入倉庫。
+3. 正常推送到原倉庫的 `main`，不要強推。用 `gh api repos/cw91020251212/japan-train-reminder-rewrite/pages/builds/latest --jq '{commit,status}'` 核對**這次** SHA 和 `built`，再由正式網址讀回改動資產、走一次受影響的乘客流程。
+4. 更新本頁，寫下這次解決了哪個乘客問題、功能 SHA、部署連結、已驗環境與未驗情況。需要回退時用新的 `git revert` 提交，保留歷史。
