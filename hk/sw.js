@@ -1,6 +1,6 @@
 // GitHub Pages apps share CacheStorage; this namespace belongs only to this scope.
 const CACHE_PREFIX = `mtr-hk:${self.registration.scope}:`;
-const CACHE = `${CACHE_PREFIX}v16`;
+const CACHE = `${CACHE_PREFIX}v18`;
 const APP_SHELL = ['./', './index.html', './readability.css', './mtr-network.js', './panel-back.js', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => event.waitUntil(
   caches.open(CACHE).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())

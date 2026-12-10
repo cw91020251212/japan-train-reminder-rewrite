@@ -39,7 +39,7 @@ assert.equal(exactContext(data.points, '目黒', '["p1299:004074"]', selectable,
 // Execute the actual current compiled validators, not a test-only facsimile.
 const host = read('_next/static/chunks/app/page-26001aa893165ba5-lite-map-v1.js');
 const start = host.indexOf('function e2(e){');
-const end = host.indexOf('function e8(e){', start);
+const end = host.indexOf('/* JTR_ROUTE_AUTO_ORIGINAL_PLANNER_V1 */', start);
 assert(start > 0 && end > start);
 const lineMap = new Map(lines.map((line) => [line.id, line]));
 const sandbox = { e1: selectable, A: (id) => lineMap.get(id), f: distanceMeters };

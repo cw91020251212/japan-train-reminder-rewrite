@@ -1,0 +1,352 @@
+/* Opt-in iframe layout only. Legacy and standalone maps keep map-picker.css. */
+body[data-map-first] {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+body[data-map-first] #map {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+body[data-map-first] :is(.tools, .selection)[hidden] { display: none !important; }
+body[data-map-first] .map-first-chrome {
+  position: absolute;
+  inset: 0;
+  z-index: 1100;
+  pointer-events: none;
+}
+body[data-map-first] #journey-heading {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0;
+  width: min(240px, calc(100% - 184px));
+  height: 44px;
+  padding: 3px 8px;
+  border: 1px solid #bdcce0;
+  border-radius: 12px;
+  background: #fffffff2;
+  box-shadow: 0 2px 8px #13284220;
+  overflow: hidden;
+  pointer-events: auto;
+}
+body[data-map-first] #journey-stage { flex: 0 0 18px; max-width: 100%; font-size: 15px; line-height: 18px; white-space: nowrap; }
+body[data-map-first] #journey-guide {
+  display: block;
+  flex: 0 0 16px;
+  width: 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-map-first] .map-first-controls {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  /* The host's floating Back button occupies the upper-right 44px island. */
+  right: calc(max(8px, env(safe-area-inset-right)) + 56px);
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+body[data-map-first] .map-first-controls button,
+body[data-map-first] .map-first-panel-head button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid #bdcce0;
+  border-radius: 12px;
+  color: #254fa5;
+  box-shadow: 0 2px 8px #13284220;
+}
+body[data-map-first] .map-first-controls button[aria-expanded="true"] { background: #e7f4f0; border-color: #09675b; }
+body[data-map-first] .map-first-controls svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body[data-map-first] :is(.tools, .selection) {
+  position: absolute !important;
+  z-index: 1200;
+  width: min(360px, calc(100% - 16px));
+  max-height: min(48%, 380px);
+  min-height: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #bdcce0;
+  border-radius: 14px;
+  background: #f8faff;
+  color: #132842;
+  box-shadow: 0 6px 24px #13284230;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 60px;
+}
+body[data-map-first] .tools {
+  top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  right: max(8px, env(safe-area-inset-right));
+}
+body[data-map-first] .selection {
+  right: max(8px, env(safe-area-inset-right));
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 28px);
+  max-height: min(43%, 330px);
+}
+body[data-map-first].map-first-tools-open .tools { display: block !important; }
+body[data-map-first].map-first-selection-open .selection { display: flex !important; gap: 7px; }
+body[data-map-first] .map-first-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  margin: -8px -2px 5px;
+  padding: 5px 2px;
+  background: #f8faff;
+}
+body[data-map-first] .map-first-panel-head strong { font-size: 16px; }
+body[data-map-first] .map-first-panel-head button { font-size: 27px; padding: 0; box-shadow: none; }
+body[data-map-first] .header-row { display: block; padding: 0 !important; }
+body[data-map-first] .standalone { display: none; }
+body[data-map-first] #station-search { font-size: 16px; padding: 7px 9px; }
+body[data-map-first] .map-more { position: static; width: 100%; margin-top: 6px; }
+body[data-map-first] .map-more > summary { width: 100%; justify-content: flex-start; padding: 7px 10px; font-size: 16px; }
+body[data-map-first] .map-more[open] .more-content {
+  position: static;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body[data-map-first] #search-results { position: static; max-height: none; box-shadow: none; margin-top: 7px; }
+body[data-map-first] #search-results button { flex-direction: column; gap: 3px; font-size: 17px; }
+body[data-map-first] #search-results small { align-self: flex-start; font-size: 13px; }
+body[data-map-first] #places .prefecture-list { position: static; max-height: 200px; margin-top: 5px; }
+body[data-map-first] .selection .selection-fields { flex: 0 0 auto; overflow: visible; padding: 0; }
+body[data-map-first] .selection :is(#origin-label, #selected-name:not(:empty)) { font-size: 16px; }
+body[data-map-first] .selection .destination-line:not([hidden]) { display: flex !important; }
+body[data-map-first] #destination-line-chooser { display: none; }
+body[data-map-first] #journey-services { max-height: none; overflow: visible; }
+body[data-map-first] #journey-services button { min-height: 44px; font-size: 15px; }
+body[data-map-first] .pick-actions button { min-height: 44px; font-size: 16px; }
+body[data-map-first] #selection-error { margin: 0; font-size: 14px; color: #8a3500; }
+body[data-map-first] #map-status {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%);
+}
+body[data-map-first] #map-first-feedback {
+  position: absolute;
+  z-index: 1099;
+  top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+  left: max(8px, env(safe-area-inset-left));
+  max-width: min(270px, calc(100% - 80px));
+  max-height: 42px;
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 16px;
+  color: #854900;
+  background: #fff4df;
+  overflow: hidden;
+  pointer-events: none;
+}
+body[data-map-first] #map-first-feedback[hidden] { display: none; }
+body[data-map-first] .leaflet-bottom { bottom: env(safe-area-inset-bottom, 0px); }
+body[data-map-first] .leaflet-left { left: env(safe-area-inset-left, 0px); }
+body[data-map-first] .leaflet-right { right: env(safe-area-inset-right, 0px); }
+body[data-map-first] .leaflet-control-zoom a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
+body[data-map-first] .leaflet-control-attribution { max-width: min(75vw, 430px); font-size: 10px !important; }
+@media (min-width: 900px) and (min-height: 600px) {
+  body[data-map-first] :is(.tools, .selection) { max-height: calc(100% - 108px); }
+  body[data-map-first] .selection { width: 340px; }
+}
+@media (max-height: 450px) {
+  body[data-map-first] :is(.tools, .selection) {
+    top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+    bottom: auto;
+    max-height: calc(100% - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)) - 86px);
+    width: min(340px, calc(100% - 80px));
+  }
+}
+
+/* Free picker only. Keep this after the viewport caps: a short host Preview
+   must not turn the first station choice into a clipped/scrolling sheet. */
+body[data-map-first].map-route-compact .selection {
+  top: auto;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 28px);
+  width: min(360px, calc(100% - 16px));
+  max-height: none;
+  height: auto;
+  padding: 6px 8px;
+  gap: 4px;
+  overflow: visible;
+  overscroll-behavior: auto;
+  scroll-padding: 0;
+}
+body[data-map-first].map-route-compact .selection .selection-fields {
+  display: none !important;
+}
+body[data-map-first].map-route-compact .selection .map-first-panel-head {
+  position: static;
+  flex: 0 0 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+}
+body[data-map-first].map-route-compact .selection .map-first-panel-head strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-map-first].map-route-compact #map-route-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  flex: 0 0 auto;
+  gap: 4px 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+body[data-map-first].map-route-compact #map-route-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: #425771;
+  overflow-wrap: anywhere;
+}
+body[data-map-first].map-route-compact :is(#map-route-auto, #map-route-manual) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid #bdcce0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+body[data-map-first].map-route-compact #map-route-auto {
+  background: #08715e;
+  color: #fff;
+  border-color: #08715e;
+  font-weight: 650;
+}
+body[data-map-first].map-route-compact #map-route-manual {
+  height: 44px;
+  background: #fff;
+  color: #254fa5;
+  font-size: 16px;
+  /* Native single-row picker; the OS owns its expanded option list. */
+}
+body[data-map-first].map-route-compact #map-route-choice:not(:has(#map-route-manual:not([hidden]))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+body[data-map-first].map-route-compact .selection #pick-origin {
+  display: none !important;
+}
+body[data-map-first].map-route-compact .selection .pick-actions {
+  margin: 0;
+  gap: 4px;
+}
+body[data-map-first].map-route-compact .selection .pick-actions:not(:has(#pick-destination:not([hidden]))) {
+  display: none !important;
+}
+body[data-map-first].map-route-compact .selection #pick-destination {
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: 15px;
+  line-height: 20px;
+}
+/* Existing revision actions stay reachable without making the sheet taller. */
+body[data-map-first].map-route-compact #journey-revise {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+}
+body[data-map-first].map-route-compact #journey-revise button {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow: 0 2px 8px #13284220;
+}
+body[data-map-first].map-route-compact #selection-error {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+body[data-map-first].map-route-compact :is(#map-route-auto, #map-route-manual, #pick-destination, #journey-revise button):focus-visible {
+  outline: 3px solid #ea9200;
+  outline-offset: 1px;
+}
+/* Explicitly honor hidden even when grid/flex is enabled by the compact state. */
+#map-route-choice[hidden], #map-route-choice [hidden],
+body[data-map-first].map-route-compact .selection[hidden],
+body[data-map-first].map-route-compact #selection-error[hidden] {
+  display: none !important;
+}
+/* A manually pinned arrival replaces the automatic action in the same row. */
+body[data-map-first].map-route-compact .selection:not([hidden]):has(#map-route-auto[hidden]):has(#pick-destination:not([hidden])) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 6px;
+}
+body[data-map-first].map-route-compact .selection:not([hidden]):has(#map-route-auto[hidden]):has(#pick-destination:not([hidden])) :is(.map-first-panel-head, #selection-error) { grid-column: 1 / -1; }
+body[data-map-first].map-route-compact .selection:not([hidden]):has(#map-route-auto[hidden]):has(#pick-destination:not([hidden])) #map-route-choice { display: contents; }
+body[data-map-first].map-route-compact .selection:not([hidden]):has(#map-route-auto[hidden]):has(#pick-destination:not([hidden])) .pick-actions { min-width: 0; }
+body[data-map-first].map-route-compact .selection[hidden] { display: none !important; }

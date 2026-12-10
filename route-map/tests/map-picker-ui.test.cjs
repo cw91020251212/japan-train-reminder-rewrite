@@ -19,7 +19,8 @@ assert.match(html, /<details class="map-more"><summary>地圖選項<\/summary><d
 assert.match(css, /\.more-content > \.geometry-controls[^}]*flex:1 1 100%/, 'the map mode row remains full-width and readable when expanded');
 assert.match(css, /body\.station-selected #map-status,[\s\S]*clip-path:inset\(50%\)/, 'selection status remains screen-reader-only instead of reserving a redundant visible row');
 assert.match(css, /#line-panel > summary \{[^}]*min-height: 44px;/, 'route summary keeps its touch target');
-assert.match(js, /function preserveMapViewAfterLayoutChange\(\)[\s\S]*map\.invalidateSize\(\{ pan: false \}\);[\s\S]*map\.setView\(center, zoom, \{ animate: false \}\)/, 'layout changes remeasure the map and restore the previous center and zoom');
+const resizeMap = js.match(/function preserveMapViewAfterLayoutChange\([^)]*\) \{[\s\S]*?\n\}/)?.[0] || '';
+assert.match(resizeMap, /if \(!size\.x \|\| !size\.y\) return;[\s\S]*const view = lastValidMapView;[\s\S]*map\.invalidateSize\(\{ pan: false \}\);[\s\S]*map\.setView\(view\.center, view\.zoom, \{ animate: false \}\)[\s\S]*renderTracks\(\); renderStations\(\)/, 'visible layout changes remeasure and restore the last valid view before redrawing stations and tracks');
 assert.match(js, /document\.querySelector\('\.map-more'\)\.addEventListener\('toggle', preserveMapViewAfterLayoutChange\)/, 'opening map options uses the same view-preserving layout update');
 assert.match(html, /id="line-station-chooser" aria-label="選擇沿線車站" hidden/, 'along-line stations use a native selector inside the route panel');
 assert.match(js, /function renderLineStationChooser\(\)[\s\S]*routeStations\(data\.points, activeRoute\)/, 'along-line selector follows the active route station order');

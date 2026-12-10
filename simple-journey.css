@@ -107,3 +107,47 @@
   .app .simple-route-proposal { padding: .5rem; }
   .app .simple-secondary { margin-inline: .45rem; padding-inline: .5rem; }
 }
+
+.app .top .station-only-actions { display:block; }
+.app .top .station-only-actions button { width:100%; }
+
+/* Keep the first action clear of the region menu's previous tap target. */
+.app .top .nearby-station { margin-top:2.4rem; min-width:0; }
+.app .top .nearby-station + [data-map-open] { margin-top:.55rem; }
+.app .nearby-station button { min-height:48px; border-radius:10px; white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
+.app .nearby-station .nearby-launch { display:flex; align-items:center; justify-content:center; gap:.55rem; width:100%; min-height:3.25rem; padding:.55rem; border:2px solid #79d2b8; background:#096657; color:white; font:inherit; font-weight:800; font-size:1.15rem; }
+.app .nearby-launch svg { flex:none; }
+.app .nearby-station .nearby-launch:disabled { opacity:.8; }
+.app .nearby-status:not(:empty) { margin:.6rem 0 .45rem; color:#f2f7fc; text-align:start; line-height:1.5; }
+.app .nearby-station .nearby-cancel { background:transparent; color:white; border:1px solid #b9cddd; padding:.4rem .85rem; }
+.app .nearby-station .nearby-group { margin-top:.36rem; }
+.app .nearby-station .nearby-choice, .app .nearby-routes button { display:block; width:100%; text-align:start; background:#f5fbf9; border:1px solid #9ac4ba; color:#113c38; padding:.5rem .7rem; font:inherit; }
+.app .nearby-title { display:flex; align-items:baseline; gap:.3rem .7rem; justify-content:space-between; flex-wrap:wrap; }
+.app .nearby-title span, .app .nearby-line, .app .nearby-routes small { font-size:.88rem; color:#365d57; }
+.app .nearby-line, .app .nearby-routes small { display:block; }
+.app .nearby-routes { margin:.3rem 0 .5rem .6rem; border-inline-start:3px solid #78bead; padding-inline-start:.35rem; }
+.app .nearby-routes button { margin:.25rem 0; background:#fff; }
+.app .nearby-station button:focus-visible { outline:3px solid #f6b447; outline-offset:2px; }
+.app .nearby-station .nearby-outside { display:inline-flex; align-items:center; min-height:44px; color:#bbfff0; font-weight:700; }
+
+/* Free map: use the whole app viewport, even on a wide screen. Keep only the
+   Back hit target above the iframe; the rest of the map takes pointer events. */
+dialog.station-map-dialog.is-map-first[open] {
+  position:fixed; inset:0; margin:0; padding:0; border:none; border-radius:0;
+  width:100%; max-width:none; height:100vh; height:100dvh; max-height:none;
+  overflow:hidden; box-sizing:border-box;
+}
+.station-map-dialog.is-map-first .station-map-heading {
+  position:absolute; z-index:2; top:max(8px,env(safe-area-inset-top));
+  right:max(8px,env(safe-area-inset-right)); left:auto; margin:0; padding:0;
+  height:auto; width:auto; background:transparent; pointer-events:none;
+}
+.station-map-dialog.is-map-first .station-map-heading h2 {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
+  clip-path:inset(50%); white-space:nowrap;
+}
+.station-map-dialog.is-map-first .station-map-close {
+  pointer-events:auto; width:44px; height:44px; min-height:44px; border:1px solid #bacbc7;
+  background:#fff; color:#193f37; box-shadow:0 2px 6px #17332f2b;
+}
+.station-map-dialog.is-map-first > iframe { width:100%; height:100%; flex:1 1 auto; }

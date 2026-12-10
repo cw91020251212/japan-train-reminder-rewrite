@@ -7,7 +7,7 @@
   const params = new URLSearchParams(location.search);
   if (!params.has('select')) params.set('select', 'destination');
   params.set('geometry', params.get('geometry') === 'site' ? 'site' : 'official');
-  params.set('v', 'simple-journey-v1');
+  params.set('v', params.get('layout') === 'map-first' ? 'route-choice-v1' : 'simple-journey-v1');
   // Only an empty embedded journey gets staged picking; endpoint edits stay intact.
   if (embedded && !['origin', 'destination', 'fixedOrigin', 'originIds', 'destinationIds'].some(key => params.has(key))) params.set('picker', 'journey');
   if (!embedded) params.set('wrapperBack', '1');
@@ -28,6 +28,10 @@
     if (event.origin !== location.origin) return;
 
     if (event.source === window.parent) {
+      if (event.data?.type === 'jtr-map-first-reset' || event.data?.type === 'jtr-map-first-resume') {
+        frame.contentWindow?.postMessage({type:event.data.type}, location.origin);
+        return;
+      }
       if (event.data?.type === 'jtr-map-rejected') {
         frame.contentWindow?.postMessage({ type: 'jtr-map-rejected' }, location.origin);
         return;

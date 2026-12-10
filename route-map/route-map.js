@@ -331,6 +331,16 @@
     }
   });
 
+  // Keyboard events inside this iframe do not bubble to the host history controller.
+  if (window.parent !== window && new URLSearchParams(location.search).get('from') === 'picker') {
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.parent.postMessage({type:'jtr-advanced-back'}, location.origin);
+    }, true);
+  }
+
   function loadData() {
     return Promise.all([
       fetch('../data/lines.json').then((response) => { if (!response.ok) throw new Error('lines.json 載入失敗'); return response.json(); }),
@@ -368,20 +378,6 @@
       renderSearchResults();
       const applyCount = stationRows.filter((station) => station.rideable === true).length;
       ui.status.textContent = `已載入 ${routes.length.toLocaleString('zh-Hant')} 條路線、${stationRows.length.toLocaleString('zh-Hant')} 個車站；${applyCount.toLocaleString('zh-Hant')} 個車站可套用至提醒器。`;
-      window.RailMapPhoto?.init({
-        routes,
-        onSelectRoute: (route) => {
-          ui.category.value = categoryFor(route.company, route.line);
-          refreshCompanies();
-          ui.company.value = asText(route.company);
-          refreshLines();
-          ui.line.value = routeId(route);
-          renderSearchResults();
-          selectRoute(route);
-          renderSearchResults();
-          document.querySelector('.route-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        },
-      });
     });
   }
 

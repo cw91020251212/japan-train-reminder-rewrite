@@ -7,8 +7,7 @@
     <meta name="description" content="依鐵路路線順序選擇日本車站。">
     <title>日本鐵路路線圖｜揀站</title>
     <link rel="stylesheet" href="./route-map.css?v=original-map-polish-20261209-1">
-    <script src="./photo-recognizer.js?v=ticket-read-v1" defer></script>
-    <script src="./route-map.js?v=station-back-v1" defer></script>
+    <script src="./route-map.js?v=passenger-audit-v1" defer></script>
   <script src="./return-link.js?v=station-back-v1" defer></script>
 <style>html[data-from-picker] .back-link{width:auto;padding-inline:.7rem;font-size:1rem;font-weight:bold}</style>
 </head>
@@ -26,22 +25,6 @@
         <div class="section-heading">
           <span class="step-number">01</span>
           <div><h2 id="browse-title">搜尋或瀏覽路線</h2><p>可搜尋資料已收錄的站名、公司或路線；同名站會按路線身份分開。</p></div>
-        </div>
-        <div class="photo-picker" aria-labelledby="photo-title">
-          <h3 id="photo-title">拍攝售票機路線圖</h3>
-          <p>拍攝或選取售票機路線圖；相片在此裝置辨識，不會上傳。</p>
-          <div class="photo-actions">
-            <button id="photo-camera-button" class="photo-button" type="button">開啟相機拍攝</button>
-            <button id="photo-library-button" class="photo-button secondary-photo" type="button">從相簿選取</button>
-          </div>
-          <input id="photo-camera-input" type="file" accept="image/*" capture="environment" hidden aria-label="拍攝售票機路線圖">
-          <input id="photo-library-input" type="file" accept="image/*" hidden aria-label="從相簿選取售票機路線圖">
-          <p id="photo-status" class="photo-status" role="status" aria-live="polite">辨識後選擇路線，再揀起訖站。</p>
-          <div id="photo-results" class="photo-results" role="list" aria-label="照片辨識到的路線及車站候選"></div>
-          <details id="photo-raw-details" class="photo-raw" hidden>
-            <summary>查看照片文字辨識結果</summary>
-            <pre id="photo-raw-text"></pre>
-          </details>
         </div>
         <label class="field-label" for="station-search">車站名稱搜尋</label>
         <input id="station-search" type="search" placeholder="例如：東京、渋谷、京都" autocomplete="off" aria-describedby="search-help">

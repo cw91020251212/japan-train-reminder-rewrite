@@ -28,8 +28,10 @@
   <meta name="twitter:image" content="https://cw91020251212.github.io/japan-train-reminder-rewrite/route-map/social-preview-rail-icon-v5.png">
   <link rel="stylesheet" href="../leaflet/leaflet.css">
   <link rel="stylesheet" href="./map-picker.css?v=simple-journey-v1">
+  <link rel="stylesheet" href="./map-first.css?v=map-route-compact-v3">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=simple-journey-v1" type="module"></script>
+  <script src="./map-picker.js?v=map-route-compact-v2" type="module"></script>
+  <script src="../route-auto.js?v=route-choice-v1" defer></script>
 <script src="./return-link.js?v=station-back-v1" defer></script>
 </head>
 <body>
@@ -62,6 +64,14 @@
         </div>
       </details>
     </div>
+    <section id="map-route-choice" aria-label="選擇乘搭路線" aria-describedby="map-route-note" hidden>
+      <p id="map-route-note">自動揀路線，或自行選擇。</p>
+      <button type="button" id="map-route-auto" class="primary" aria-describedby="map-route-note">自動揀路線</button>
+      <label class="sr-only" for="map-route-manual">自行選擇乘搭路線</label>
+      <select id="map-route-manual" aria-describedby="map-route-note" hidden>
+        <option value="" selected disabled>自行揀路線</option>
+      </select>
+    </section>
     <div id="pick-actions" class="pick-actions" hidden><button type="button" id="pick-origin" disabled>設為起站</button><button type="button" id="pick-destination" class="primary" disabled>選為落車站</button></div>
     <div id="journey-revise" hidden><button type="button" id="change-origin">更改上車站</button><button type="button" id="undo-pick">取消這次選擇</button></div>
     <p id="selection-error" role="alert" aria-live="assertive" hidden></p>
