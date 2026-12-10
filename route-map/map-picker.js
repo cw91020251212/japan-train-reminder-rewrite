@@ -1,9 +1,11 @@
 import { buildMapData, searchMapPoints, findMapPoint, distanceMeters, routeStations } from './map-data.js';
 import { selectableCatalog, resolveSelection, exactContext } from './selection-identity.mjs?v=journey-map-v1';
 import { assignCompanyColors } from './map-presentation.mjs?v=route-map-assets-20261208-g1';
-import { createNationalPicker, hubs, pickerVisible } from './national-map.mjs?v=pref-map-v1';
+import { createNationalPicker, hubs, pickerVisible } from './national-map.mjs?v=pref-labels-v2';
 import { PREFECTURES } from './prefectures.mjs?v=route-map-assets-20261208-g1';
 import { stationListVisible } from './line-list.mjs?v=route-map-assets-20261208-g1';
+import { createPrefectureOutline, stationPrefectureCodes, loadPrefBoundaries } from './prefecture-outline.mjs?v=pref-outline-v1';
+import { matchPrefLocation } from './pref-location.mjs';
 
 const params = new URLSearchParams(location.search);
 const selectionPurpose = params.get('select') === 'origin' ? 'origin' : 'destination';
@@ -38,12 +40,65 @@ let needsOriginConfirmation = false, originConfirmed = false;
 const markers = [];
 let trackLayer, markerLayer;
 let locating = false;
+let localLocationRevision = 0;
+function cancelLocalLocation() {
+  if (!locating) return;
+  localLocationRevision++; locating = false;
+  $('locate').disabled = false;
+}
 let cityAnchors = [];
 let stationsByPrefecture = new Map();
 let prefCodes = {}, regionalFocus = null;
 const nationalMode = mapFirst || !embedded || params.has('wrapperBack');
-const explicitView = ['origin','destination','fixedOrigin'].some(key=>params.get(key)) || validSharedView();
+const sharedPrefecture = /^\d{2}$/.test(params.get('prefecture') || '') && Number(params.get('prefecture')) >= 1 && Number(params.get('prefecture')) <= 47 ? params.get('prefecture') : null;
+const explicitView = ['origin','destination','fixedOrigin'].some(key=>params.get(key)) || validSharedView() || !!sharedPrefecture;
+let selectedArea = null, prefectureOutline;
 let nationalPicker;
+const prefectureLabel = text => text.replaceAll('県','縣').replaceAll('縄','繩').replaceAll('広','廣').replaceAll('静','靜').replaceAll('児','兒').replaceAll('徳','德');
+function areaForCode(code) {
+  const prefecture = PREFECTURES[Number(code)-1];
+  return prefecture ? {...prefecture, code: String(Number(code)).padStart(2, '0'), label: prefectureLabel(prefecture.name)} : null;
+}
+function pointPrefectureText(point) {
+  return stationPrefectureCodes(point, prefCodes).map(code => areaForCode(code).label).join('／') || '都道府縣未確認';
+}
+function pointLocationLabel(point) { return `${point.name} · ${pointPrefectureText(point)}`; }
+function syncStationPrefectureLabels() {
+  let group = $('station-prefecture-details');
+  if (!group) { group=document.createElement('div'); group.id='station-prefecture-details'; $('pick-actions').before(group); }
+  group.hidden = !picked && !confirmedDestination && !origin;
+  for (const [id, point, prefix] of [
+    ['station-prefecture-label', picked || confirmedDestination, picked ? '此站' : '已保留落車站'],
+    ['origin-prefecture-label', origin, '上車站'],
+  ]) {
+    let node = $(id);
+    if (!node) {
+      node = document.createElement('p'); node.id = id; node.className = 'station-prefecture-detail';
+      // Compact multi-route mode hides selection-fields; metadata must remain visible.
+      group.append(node);
+    }
+    node.hidden = !point;
+    const codes = stationPrefectureCodes(point, prefCodes);
+    node.dataset.prefCodes = codes.join(',');
+    node.dataset.outsideSelectedArea = String(!!selectedArea && codes.length > 0 && !codes.includes(selectedArea.code));
+    node.textContent = point ? `${prefix}：${pointLocationLabel(point)}${node.dataset.outsideSelectedArea === 'true' ? '（所選地區以外，仍可選站）' : ''}` : '';
+  }
+}
+function setSelectedArea(area) {
+  cancelLocalLocation();
+  selectedArea = area ? areaForCode(area.code || PREFECTURES.findIndex(p => p.name === area.name) + 1) : null;
+  void prefectureOutline?.select(selectedArea);
+  $('prefecture-toggle').textContent = selectedArea ? `都道府縣 · ${selectedArea.name}` : '都道府縣';
+  if (selectedArea && nationalMode) {
+    // Also restore the region return control for explicit/shared local views.
+    $('jp-region-return').hidden = false;
+    $('jp-region-name').textContent = selectedArea.label;
+    $('jp-region-return').setAttribute('aria-label', `${selectedArea.label}，返回全日本地圖更改地區`);
+    nationalPicker?.syncRegion(selectedArea.name);
+  }
+  syncStationPrefectureLabels();
+  if (markerLayer && data) renderStations();
+}
 function validSharedView() {
   const c=params.get('center')?.split(',').map(Number), z=Number(params.get('zoom'));
   return c?.length===2 && c.every(Number.isFinite) && Math.abs(c[0])<=85 && Math.abs(c[1])<=180 && z>=4 && z<=18;
@@ -51,6 +106,7 @@ function validSharedView() {
 function enterLocalArea(area, fix, match) {
   const stations=stationsByPrefecture.get(area.name) || [];
   if (!map || !stations.length) return null;
+  setSelectedArea(area);
   const hubName=hubs[Number(area.code)-1];
   const hub=stations.find(p=>p.name===hubName) || stations[0];
   regionalFocus=hub.id;
@@ -235,6 +291,7 @@ function buildMapShareUrl() {
   const url = new URL('./index.html', location.href);
   url.searchParams.set('geometry', geometrySource);
   url.searchParams.set('select', selectionPurpose);
+  if (selectedArea) url.searchParams.set('prefecture', selectedArea.code);
   if (fixedOriginName) url.searchParams.set('fixedOrigin', fixedOriginName);
   if (origin) {
     url.searchParams.set('origin', origin.name);
@@ -400,8 +457,8 @@ function showPrefecture(prefecture) {
     status(`${prefecture.name}暫時沒有車站。`);
     return;
   }
+  setSelectedArea(prefecture);
   map.fitBounds(L.latLngBounds(points.map((point) => [point.lat, point.lng])).pad(0.15), { maxZoom: 11 });
-  nationalPicker?.syncRegion(prefecture.name);
   status(`已移到${prefecture.name}。`);
   $('prefecture-toggle').textContent = `都道府縣 · ${prefecture.name}`;
 }
@@ -521,7 +578,7 @@ function renderLineStationChooser() {
   for (const point of routeStations(data.points, activeRoute)) {
     const option = document.createElement('option');
     option.value = point.id;
-    option.textContent = point.name;
+    option.textContent = pointLocationLabel(point);
     chooser.append(option);
   }
 }
@@ -598,7 +655,7 @@ function renderLinePanel() {
 }
 
 function updateSelection() {
-  if (journeyPicker) { updateJourneySelection(); return; }
+  if (journeyPicker) { updateJourneySelection(); syncStationPrefectureLabels(); return; }
   $('selected-name').textContent = picked ? picked.name : '';
   $('origin-label').hidden = !origin && !fixedOriginName;
   $('origin-label').textContent = fixedOriginName ? `${needsOriginConfirmation && !originConfirmed ? '待確認上車站' : '已選上車站'}：${fixedOriginName}` : origin ? `起站：${origin.name}` : '';
@@ -625,6 +682,7 @@ function updateSelection() {
   syncSearchSelection();
   preserveMapViewAfterLayoutChange();
   if (mapFirst) { renderJourneyService(); syncMapFirstSelection(); }
+  syncStationPrefectureLabels();
 }
 
 function serviceRows(point) {
@@ -832,6 +890,7 @@ $('undo-pick').addEventListener('click', () => {
 });
 
 function selectPoint(point, move = false, keepResults = false) {
+  cancelLocalLocation();
   nationalPicker?.dismissNote();
   selectionError();
   picked = point;
@@ -863,16 +922,18 @@ function stationMarker(point, showLabel) {
   if (showLabel) {
     const label = document.createElement('span');
     label.className = 'station-name';
-    label.textContent = point.name;
+    label.textContent = point.id === picked?.id || point.id === origin?.id ? pointLocationLabel(point) : point.name;
     node.append(label);
   }
+  const codes = stationPrefectureCodes(point, prefCodes);
+  const outside = !!selectedArea && codes.length > 0 && !codes.includes(selectedArea.code);
   const marker = L.marker([point.lat, point.lng], {
-    icon: L.divIcon({ html: node, className: `station-marker${point.id === picked?.id ? ' picked' : ''}${point.id === origin?.id ? ' origin' : ''}`, iconSize: null, iconAnchor: [6, 6] }),
-    title: point.name, alt: point.name, keyboard: true, riseOnHover: true,
+    icon: L.divIcon({ html: node, className: `station-marker${outside ? ' outside-selected-area' : ''}${point.id === picked?.id ? ' picked' : ''}${point.id === origin?.id ? ' origin' : ''}`, iconSize: null, iconAnchor: [6, 6] }),
+    title: pointLocationLabel(point), alt: pointLocationLabel(point), keyboard: true, riseOnHover: true,
     zIndexOffset: point.id === picked?.id ? 1600 : point.id === regionalFocus ? 1100 : 0,
   });
   const tooltip = document.createElement('span');
-  tooltip.textContent = point.name;
+  tooltip.textContent = `${pointLocationLabel(point)}${outside ? '（所選地區以外）' : ''}`;
   marker.bindTooltip(tooltip, { direction: 'top' }).on('click', () => {
     selectPoint(point);
     // Leaflet suppresses marker clicks after a drag; only a real stop click can advance.
@@ -880,9 +941,11 @@ function stationMarker(point, showLabel) {
   });
   marker.addTo(markerLayer);
   const icon = marker.getElement();
-  icon.setAttribute('aria-label', `選車站 ${point.name}`);
+  icon.setAttribute('aria-label', `選車站 ${pointLocationLabel(point)}${outside ? '，所選地區以外' : ''}`);
   icon.dataset.mapStation = point.name;
   icon.dataset.pointId = point.id;
+  icon.dataset.prefCodes = codes.join(',');
+  icon.dataset.outsideSelectedArea = String(outside);
   markers.push(marker);
 }
 function labelBox(point, screen) {
@@ -1304,6 +1367,7 @@ function appendSearchResult(list, point, lineStation = false) {
     const lineText = lines.length ? `${lines.join(' / ')} · ` : '';
     detail.textContent = `${lineText}${nearby ? `近${nearby.name} · ` : ''}距圖中心 ${km < 1 ? `${Math.round(km * 1000)}m` : `${Math.round(km)}km`}`;
   }
+  detail.prepend(`${pointPrefectureText(point)} · `);
   button.append(name, detail);
   const resultRoute = lineStation ? activeRoute : null;
   button.addEventListener('click', () => {
@@ -1426,7 +1490,7 @@ $('line-panel').addEventListener('toggle', () => {
 });
 document.querySelector('.map-more').addEventListener('toggle', preserveMapViewAfterLayoutChange);
 setupPrefectureList();
-$('origin-view').addEventListener('click', () => { if (origin) map.setView([origin.lat, origin.lng], 14); });
+$('origin-view').addEventListener('click', () => { if (origin) {cancelLocalLocation();map.setView([origin.lat, origin.lng], 14);} });
 $('show-tracks').addEventListener('change', renderTracks);
 $('line-chooser').addEventListener('change', () => {
   const route = originRoutes.find((candidate) => candidate.id === $('line-chooser').value);
@@ -1550,21 +1614,29 @@ $('locate').addEventListener('click', () => {
   $('locate').disabled = true;
   status('正在找你的位置…');
   const revision=nationalPicker?.revision;
+  const request=++localLocationRevision;
+  const current=() => request===localLocationRevision && pickerVisible() && (!nationalPicker || (revision===nationalPicker.revision && !nationalPicker.showing));
+  const finish=() => {if(request===localLocationRevision){locating=false; $('locate').disabled=false;}};
   navigator.geolocation.getCurrentPosition(async (position) => {
+    if (!current()) {finish();return;}
     let match;
-    try { match=await nationalPicker?.checkFix(position); }
-    finally { locating=false; $('locate').disabled=false; }
-    if (nationalPicker && (revision!==nationalPicker.revision || !pickerVisible() || nationalPicker.showing)) return;
-    if (match && !match.ok) {status('未能定位到日本嘅地區，請喺全國地圖揀地區。');return;}
+    try { match=nationalPicker ? await nationalPicker.checkFix(position) : matchPrefLocation(position, data.points, {polygons: await loadPrefBoundaries(), getPrefCode: p => stationPrefectureCodes(p, prefCodes)}); }
+    catch (_) { match={ok:false, code:'unavailable'}; }
+    finally { finish(); }
+    if (!current()) return;
+    if (match && !match.ok) {status('未能確認附近嘅都道府縣；可直接揀地區或拖動地圖，沒有改動所選地區。');return;}
+    const area=match && areaForCode(match.prefCode);
+    if(area)setSelectedArea(area);
     map.setView([position.coords.latitude, position.coords.longitude], 14);
-    const area=match && PREFECTURES[Number(match.prefCode)-1];
-    if(area)nationalPicker.syncRegion(area.name);
-    status('已移到你附近。');
+    status(area ? `已移到你附近。按定位估計，你喺${area.label}。` : '已移到你附近。');
   }, () => {
-    locating = false;
-    $('locate').disabled = false;
+    const active=current(); finish(); if(!active)return;
     status('未能定位；可選都道府縣、找站名或拖動地圖。');
   }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+});
+document.addEventListener('visibilitychange', () => {if(document.hidden)cancelLocalLocation();});
+window.addEventListener('message', event => {
+  if(event.origin===location.origin && event.source===window.parent && event.data?.type==='jtr-map-first-reset')cancelLocalLocation();
 });
 
 async function init() {
@@ -1578,8 +1650,10 @@ async function init() {
   stationsByPrefecture = new Map(PREFECTURES.map((item) => [item.name, []]));
   prefCodes=codeIndex;
   for (const point of data.points) {
-    const prefecture = PREFECTURES[Number(prefCodes[point.id])-1];
-    if (prefecture) stationsByPrefecture.get(prefecture.name).push(point);
+    for (const code of stationPrefectureCodes(point, prefCodes)) {
+      const prefecture = PREFECTURES[Number(code)-1];
+      if (prefecture) stationsByPrefecture.get(prefecture.name).push(point);
+    }
   }
   cityAnchors = ['東京','横浜','大阪','京都','名古屋','札幌','博多','広島','福山','徳島','高松','仙台','金沢','長野','新潟','岡山','松山','鹿児島中央','那覇'].map((name) => findMapPoint(data.points, name)).filter(Boolean);
   const defaultPoint = nationalMode ? {lat:37,lng:138} : (findMapPoint(data.points, '東京') || data.points[0]);
@@ -1599,6 +1673,10 @@ async function init() {
   addMapViewControls();
   trackLayer = L.layerGroup().addTo(map);
   markerLayer = L.layerGroup().addTo(map);
+  prefectureOutline = createPrefectureOutline(map, L, {onViewChange: cancelLocalLocation});
+  // Read-only diagnostics preserve the existing rail canvas/layer test contract.
+  window.JTRPrefectureOutline = Object.freeze({snapshot: () => prefectureOutline.snapshot(),
+    stationPrefectures: id => stationPrefectureCodes(data.points.find(point => point.id === id || point.ids.includes(id)), prefCodes)});
   baseTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '',
     maxZoom: 19, updateWhenIdle: true, keepBuffer: 1,
@@ -1648,9 +1726,11 @@ async function init() {
       editingOrigin = true; picked = origin; pickedService = null;
     }
   }
-  const initialPoint = origin || picked || confirmedDestination || defaultPoint;
+  const sharedAreaStations = sharedPrefecture ? stationsByPrefecture.get(areaForCode(sharedPrefecture).name) || [] : [];
+  const sharedHub = sharedAreaStations.find(point => point.name === hubs[Number(sharedPrefecture)-1]) || sharedAreaStations[0];
+  const initialPoint = origin || picked || confirmedDestination || sharedHub || defaultPoint;
   let initialCenter = [initialPoint.lat, initialPoint.lng];
-  let initialZoom = origin || picked || confirmedDestination ? 14 : nationalMode ? 5 : 13;
+  let initialZoom = origin || picked || confirmedDestination ? 14 : sharedHub ? 13 : nationalMode ? 5 : 13;
   const requestedCenter = params.get('center')?.split(',').map(Number);
   const requestedZoom = Number(params.get('zoom'));
   if (requestedCenter?.length === 2
@@ -1664,10 +1744,14 @@ async function init() {
   }
   // Save only the final view: an initial animation can let layout restoration retain the old center.
   map.setView(initialCenter, initialZoom, { animate: false });
+  const initialCodes = stationPrefectureCodes(origin || picked || confirmedDestination, prefCodes);
+  const initialAreaCode = sharedPrefecture || (initialCodes.length === 1 ? initialCodes[0] : null);
+  if (initialAreaCode && !nationalPicker?.showing) setSelectedArea(areaForCode(initialAreaCode));
   $('station-search').disabled = false;
   $('geometry-source').value = geometrySource;
   syncGeometryBackground();
   rememberMapView();
+  map.on('dragstart zoomstart', cancelLocalLocation);
   map.on('moveend', () => { rememberMapView(); renderTracks(); renderStations(); });
   map.on('click', () => { $('search-results').hidden = true; closePrefectureList(); });
   updateSelection();
@@ -1689,5 +1773,5 @@ async function init() {
 }
 setupMapFirst();
 if (nationalMode) nationalPicker=createNationalPicker({initial:!explicitView,selectArea:enterLocalArea,
-  onOverview:()=>{if(mapFirst){setMapFirstPanel('tools',false);setMapFirstPanel('selection',false);}}});
+  onOverview:()=>{setSelectedArea(null);if(mapFirst){setMapFirstPanel('tools',false);setMapFirstPanel('selection',false);}}});
 init().then(()=>nationalPicker?.ready(data.points, prefCodes)).catch((error) => { nationalPicker?.fail();status(error.message || '地圖未能載入，請重新開啟。'); $('locate').disabled = true; });

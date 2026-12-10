@@ -1,3 +1,4 @@
+import { attachPrefZoom } from './pref-zoom.mjs?v=pref-labels-v2';
 import { PREFECTURES } from './prefectures.mjs';
 import { hasLocationPermission, matchPrefLocation, startPrefLocation } from './pref-location.mjs';
 
@@ -30,13 +31,16 @@ export function createNationalPicker({selectArea, initial, onOverview}) {
   const panel=$('jp-overview'), select=$('jp-pref-select'), locate=$('jp-locate'), note=$('jp-locate-note');
   const back=$('jp-region-return'), localNote=$('jp-local-note');
   let catalog=null, stationCodes=null, boundaryRequest=null, cancel=()=>{}, ticket=0, attempted=false, busy=false, queued=null, svgLoaded=false;
+  let zoomControl;
   let signalReady; const whenReady = new Promise(resolve=>{signalReady=resolve;});
   function stop() { ++ticket; cancel(); cancel=()=>{}; busy=false; locate.disabled=false; }
+  function manual() { if (busy) message(idle); stop(); attempted=true; }
   function visible() { return !panel.hidden && pickerVisible(); }
   function message(text) { note.textContent=text; }
   function national() {
     stop(); queued=null; select.value=''; back.hidden=true; localNote.hidden=true; panel.hidden=false;
     document.body.classList.add('jp-national'); message(idle); onOverview?.();
+    zoomControl?.reset();
     if (!svgLoaded) loadFigure();
   }
   function choose(code, fix=null, match=null) {
@@ -85,7 +89,7 @@ export function createNationalPicker({selectArea, initial, onOverview}) {
   async function loadFigure() {
     svgLoaded=true;
     try {
-      const r=await fetch('./japan-prefectures.svg'); if(!r.ok)throw Error();
+      const r=await fetch('./japan-prefectures.svg?v=pref-labels-v2'); if(!r.ok)throw Error();
       const svg=new DOMParser().parseFromString(await r.text(),'image/svg+xml').documentElement;
       if (svg.localName!=='svg' || svg.querySelectorAll('[data-pref-code]').length!==47) throw Error();
       // Local vetted vector only; no third-party SVG, source URL or arbitrary markup.
@@ -94,18 +98,21 @@ export function createNationalPicker({selectArea, initial, onOverview}) {
         const area=areas.find(a=>a.code===el.getAttribute('data-pref-code')); if (!area) throw Error();
         el.setAttribute('aria-label',area.label); el.setAttribute('role','button');el.setAttribute('tabindex','0');
       }
-      $('jp-pref-figure').replaceChildren(document.importNode(svg,true));
+      const view=document.importNode(svg,true);
+      figure.replaceChildren(view);
+      zoomControl=attachPrefZoom(figure,view,$('jp-zoom-controls'),manual);
     } catch (_) { svgLoaded=false; $('jp-map-guide').textContent='地圖圖形未載入，請用上方名單揀都道府縣。'; }
   }
   for (const a of areas) select.add(new Option(a.label,a.code));
   select.addEventListener('change',()=>choose(select.value));
-  select.addEventListener('pointerdown',()=>{stop();attempted=true;});
+  for (const event of ['pointerdown','keydown','focus']) select.addEventListener(event,manual);
   const figure=$('jp-pref-figure');
+  figure.addEventListener('focusin',e=>{if(e.target.matches('[data-pref-code]:focus-visible'))manual();});
   figure.addEventListener('click',e=>{const el=e.target.closest('[data-pref-code]');if(el)choose(el.getAttribute('data-pref-code'));});
   figure.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const el=e.target.closest('[data-pref-code]');if(el){e.preventDefault();choose(el.getAttribute('data-pref-code'));}}});
   locate.addEventListener('click',start);
   back.addEventListener('click',()=>{attempted=true;national();select.focus({preventScroll:true});});
-  function pause() {stop();if(!panel.hidden){attempted=false;message(idle);}}
+  function pause() {zoomControl?.cancel();stop();if(!panel.hidden){attempted=false;message(idle);}}
   window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent)return;if(e.data?.type==='jtr-map-first-reset')pause();else if(e.data?.type==='jtr-map-first-resume')void auto();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else void auto();});
   if (initial) national();

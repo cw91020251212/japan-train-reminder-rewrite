@@ -27,11 +27,11 @@
   <meta name="twitter:description" content="查看日本車站與真實鐵路線，分享目前地圖視角。">
   <meta name="twitter:image" content="https://cw91020251212.github.io/japan-train-reminder-rewrite/route-map/social-preview-rail-icon-v5.png">
   <link rel="stylesheet" href="../leaflet/leaflet.css">
-  <link rel="stylesheet" href="./map-picker.css?v=simple-journey-v1">
+  <link rel="stylesheet" href="./map-picker.css?v=pref-labels-v2">
   <link rel="stylesheet" href="./map-first.css?v=map-route-compact-v3">
-  <link rel="stylesheet" href="./national-map.css?v=pref-map-v1">
+  <link rel="stylesheet" href="./national-map.css?v=pref-labels-v2">
   <script src="../leaflet/leaflet.js" defer></script>
-  <script src="./map-picker.js?v=pref-map-v1" type="module"></script>
+  <script src="./map-picker.js?v=pref-labels-v2" type="module"></script>
   <script src="../route-auto.js?v=route-choice-v1" defer></script>
 <script src="./return-link.js?v=station-back-v1" defer></script>
 </head>
@@ -46,10 +46,13 @@
   <section id="jp-overview" aria-label="全日本都道府縣地圖" hidden>
     <header class="jp-top">
       <label class="jp-pref-field"><span class="sr-only">按名稱選都道府縣</span><select id="jp-pref-select"><option value="">選都道府縣</option></select></label>
+      <div id="jp-zoom-controls" role="group" aria-label="全國地圖縮放" hidden>
+        <button type="button" id="jp-zoom-in" aria-label="放大全國地圖" title="放大">＋</button><button type="button" id="jp-zoom-out" aria-label="縮小全國地圖" title="縮小" disabled>−</button><button type="button" id="jp-zoom-reset" aria-label="顯示全日本" title="顯示全日本" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+      </div>
       <a id="jp-standalone-back" href="../" aria-label="返回提醒器">返回</a>
     </header>
     <div id="jp-pref-figure" aria-label="可點選嘅日本全國地圖"></div>
-    <div class="jp-overview-foot"><p id="jp-map-guide">撳地圖揀都道府縣，再揀車站。</p>
+    <div class="jp-overview-foot"><p id="jp-map-guide">雙指放大睇縣名，撳縣名或色塊揀站。</p>
       <button type="button" id="jp-locate"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>用我位置搵站</button>
       <p id="jp-locate-note" role="status" aria-live="polite">開啟手機定位（GPS），可以直接睇附近車站。</p>
     </div>

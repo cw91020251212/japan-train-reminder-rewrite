@@ -582,3 +582,35 @@ body.journey-picker #destination-line-chooser { display:none; }
 #journey-services button[aria-pressed="true"] { background:#e7f4f0; color:var(--map-teal); border:2px solid var(--map-teal); }
 
 body.journey-picker .selection-fields > * { flex-shrink:0; }
+
+/* Separate administrative outline: non-interactive canvas below railway layers. */
+.leaflet-prefectureOutline-pane,
+.leaflet-prefectureOutline-pane canvas { pointer-events: none !important; }
+#prefecture-outline-key {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 2px 8px; max-width: min(72vw, 310px); padding: 5px 8px;
+  border: 1px solid #b8a5c8; border-radius: 9px; background: #fffffff2;
+  color: #462264; box-shadow: 0 1px 5px #13284218; font-size: 12px;
+  line-height: 1.35; pointer-events: none;
+}
+#prefecture-outline-key[hidden] { display: none !important; }
+.prefecture-outline-title { overflow-wrap: anywhere; }
+.prefecture-outline-title::before {
+  content: ''; display: inline-block; width: 23px; margin-right: 6px;
+  border-top: 3px dashed #6b3492; vertical-align: middle;
+}
+#prefecture-outline-key small { grid-column: 1 / -1; font-size: 11px; color: #62516c; }
+#prefecture-outline-view {
+  pointer-events: auto; min-height: 34px; min-width: 56px; padding: 4px 7px;
+  background: #f5eefb; border: 1px solid #b8a5c8; border-radius: 6px;
+  color: #462264; font: inherit; cursor: pointer;
+}
+#prefecture-outline-view:focus-visible { outline: 3px solid #245ccc; outline-offset: 2px; }
+#prefecture-outline-view:disabled { opacity: .55; cursor: default; }
+#station-prefecture-details { display: flex; flex-wrap: wrap; gap: 0 9px; grid-column: 1 / -1; }
+#station-prefecture-details[hidden] { display: none; }
+body[data-map-first].map-first-selection-open:not(.map-route-compact) footer.selection { gap: 3px; }
+.station-prefecture-detail { margin: 0; color: #526176; font-size: 12px; line-height: 1.4; }
+.station-prefecture-detail[hidden] { display: none !important; }
+.station-prefecture-detail[data-outside-selected-area="true"] { color: #633484; }
+.station-marker.outside-selected-area:not(.picked):not(.origin) .station-dot { border-color: #6b607a; }

@@ -39,3 +39,20 @@ body:not([data-map-first]) #jp-local-note { top: 23%; }
   .jp-overview-foot { align-self: end; }
   #jp-standalone-back { position: absolute; right: 10px; top: 8px; }
 }
+
+/* The viewport alone consumes map gestures: the menu, Back and location controls stay still. */
+#jp-pref-figure { touch-action: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#jp-pref-figure svg { overflow: hidden; }
+#jp-pref-figure [data-pref-code] { touch-action: none; }
+#jp-zoom-controls[hidden] { display: none; }
+#jp-overview .jp-top { justify-content:flex-start; }
+#jp-standalone-back { margin-inline-start:auto; }
+#jp-zoom-controls { display: inline-flex; align-items:center; background: #fffefa; border: 1px solid #91a99f; border-radius: 10px; box-shadow: 0 2px 6px #20382b14; z-index: 1; }
+#jp-zoom-controls button { width:44px; height:44px; padding:0; display:grid; place-items:center; background:transparent; color:#164d40; font: 650 22px/1 system-ui,sans-serif; border:0; border-radius:0; box-shadow:none; }
+#jp-zoom-controls button:disabled { color:#9ba9a4; }
+#jp-zoom-controls button + button { border-left: 1px solid #d2ded7; }
+#jp-zoom-controls button:focus-visible { outline:2px solid #175c4d; outline-offset:-3px; }
+#jp-zoom-controls svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+@media (max-width:365px), (max-height:440px) and (min-aspect-ratio:3/2) {
+  #jp-zoom-controls { position:absolute; top:calc(max(10px, env(safe-area-inset-top)) + 51px); left:max(12px, env(safe-area-inset-left)); }
+}
