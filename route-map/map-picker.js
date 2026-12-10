@@ -4,7 +4,7 @@ import { assignCompanyColors } from './map-presentation.mjs?v=route-map-assets-2
 import { createNationalPicker, hubs, pickerVisible } from './national-map.mjs?v=pref-labels-v2';
 import { PREFECTURES } from './prefectures.mjs?v=route-map-assets-20261208-g1';
 import { stationListVisible } from './line-list.mjs?v=route-map-assets-20261208-g1';
-import { createPrefectureOutline, stationPrefectureCodes, loadPrefBoundaries } from './prefecture-outline.mjs?v=pref-outline-v1';
+import { createPrefectureOutline, stationPrefectureCodes, loadPrefBoundaries } from './prefecture-outline.mjs?v=pref-dots-v3';
 import { matchPrefLocation } from './pref-location.mjs';
 
 const params = new URLSearchParams(location.search);

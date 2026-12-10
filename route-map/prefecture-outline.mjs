@@ -1,5 +1,6 @@
-// Administrative outlines use only the supplied MultiPolygon [longitude, latitude]
-// rings. No fills, bounding-box borders, or connections between separate islands.
+import {projectPrefecture, boundaryDots, paintPrefecture} from './prefecture-paint.mjs';
+// Administrative fills and dots use the supplied MultiPolygon rings only.
+// No bounding-box substitutes or connections between separate islands.
 let boundaryRequest;
 export function loadPrefBoundaries() {
   return boundaryRequest ||= fetch('./pref-bounds.json').then(response => {
@@ -30,7 +31,7 @@ export function indexPrefectureRings(polygons, chunkSize = 96) {
         for (let k = 0; k < 4; k++) bbox[k] = k < 2 ? Math.min(bbox[k], bounds[k]) : Math.max(bbox[k], bounds[k]);
         chunks.push({bbox: bounds, latlngs: points.map(([lng, lat]) => [lat, lng])});
       }
-      rings.push({bbox, chunks, exterior: ringIndex === 0});
+      rings.push({bbox, chunks, exterior: ringIndex === 0, latlngs: source.map(([lng, lat]) => [lat, lng])});
     }
   }
   return rings;
@@ -67,12 +68,55 @@ export function createPrefectureOutline(map, L, {onViewChange = () => {}} = {}) 
   pane.style.zIndex = '390'; // Above tiles, below the existing rail canvas and station markers.
   pane.style.pointerEvents = 'none';
   const renderer = L.canvas({pane: 'prefectureOutlinePane', padding: .2});
-  const layer = L.layerGroup().addTo(map), cache = new Map();
+  const cache = new Map();
   const key = document.createElement('div'); key.id = 'prefecture-outline-key'; key.hidden = true;
   key.setAttribute('role', 'status'); key.setAttribute('aria-live', 'polite');
   const control = new (L.Control.extend({options: {position: 'bottomleft'}, onAdd: () => key}))();
   control.addTo(map);
   let area = null, rings = null, serial = 0, state = 'none', paths = [], approximate = false, stationView = null;
+  let projected = null, projectedRings = null, projectedZoom = null, visibleDots = 0;
+  // A non-interactive Path uses Leaflet's existing Canvas lifecycle, transforms,
+  // retina scaling and zoom animations. Only the geographic paint is custom.
+  const Geography = L.Path.extend({
+    options: {renderer, pane: 'prefectureOutlinePane', interactive: false, stroke: false, weight: 0},
+    _project() {
+      const zoom = map.getZoom();
+      if (rings !== projectedRings || zoom !== projectedZoom) {
+        projected = rings ? projectPrefecture(rings, latlng => map.project(latlng, zoom)) : null;
+        projectedRings = rings; projectedZoom = zoom;
+      }
+    },
+    _update() {
+      this._project();
+      this._pxBounds = L.bounds(renderer._bounds.min, renderer._bounds.max);
+      this._updatePath();
+    },
+    _updatePath() {
+      if (!renderer._drawing || !projected || state !== 'ready') return;
+      const origin = map.getPixelOrigin(), bounds = renderer._bounds;
+      const worldBounds = [bounds.min.x + origin.x - 16, bounds.min.y + origin.y - 16,
+        bounds.max.x + origin.x + 16, bounds.max.y + origin.y + 16];
+      const dots = boundaryDots(projected, worldBounds);
+      visibleDots = dots.length;
+      const ctx = renderer._ctx;
+      ctx.save(); ctx.translate(-origin.x, -origin.y);
+      try {
+        const official = document.body.classList.contains('official-geometry-view');
+        paintPrefecture(ctx, projected, dots, official ? '#e8e1f2' : 'rgba(144,110,188,.22)', () => new Path2D(), worldBounds);
+      } finally { ctx.restore(); }
+    },
+  });
+  const geography = new Geography().addTo(map);
+  // A mode change does not necessarily move the map, so repaint the tint when
+  // the original background control changes the body class.
+  let officialMode = document.body.classList.contains('official-geometry-view');
+  const modeObserver = new MutationObserver(() => {
+    const nextMode = document.body.classList.contains('official-geometry-view');
+    if (nextMode === officialMode) return;
+    officialMode = nextMode; draw();
+  });
+  modeObserver.observe(document.body, {attributes: true, attributeFilter: ['class']});
+  map.once('unload', () => modeObserver.disconnect());
   const viewButton = document.createElement('button'); viewButton.type = 'button'; viewButton.id = 'prefecture-outline-view';
   const name = document.createElement('span'); name.className = 'prefecture-outline-title';
   const small = document.createElement('small');
@@ -97,7 +141,7 @@ export function createPrefectureOutline(map, L, {onViewChange = () => {}} = {}) 
     key.dataset.outlineState = state;
     key.dataset.approximate = String(approximate);
     if (!area) return;
-    const detail = state === 'loading' ? '界線載入中' : state === 'unavailable' ? '界線未能載入，沒有代用邊界' : `${approximate ? '概略界線 · ' : ''}${stationView ? '本區陸地 · ' : ''}${paths.length ? '可揀鄰縣站' : '界線在圖外'}`;
+    const detail = state === 'loading' ? '界線載入中' : state === 'unavailable' ? '界線未能載入，沒有代用邊界' : `${approximate ? '概略界線 · ' : ''}淡紫：縣內 · 白底：縣外${stationView ? ' · 本區陸地' : ''}`;
     name.textContent = `${area.label || area.name}界`;
     small.textContent = detail;
     viewButton.textContent = stationView ? '返車站' : '睇縣界';
@@ -105,16 +149,16 @@ export function createPrefectureOutline(map, L, {onViewChange = () => {}} = {}) 
     viewButton.setAttribute('aria-label', stationView ? '返回之前的車站地圖位置' : `查看${area.label || area.name}附近陸地的縣界，不包括遠方離島`);
   }
   function draw() {
-    layer.clearLayers(); paths = [];
+    paths = []; visibleDots = 0;
     if (area && rings) {
       const bounds = map.getBounds().pad(.15);
       paths = boundaryPathsInBounds(rings, [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]);
-      if (paths.length) {
-        const style = {renderer, interactive: false, smoothFactor: 0, lineCap: 'butt', lineJoin: 'round', dashArray: '7 6', opacity: 1};
-        L.polyline(paths, {...style, color: '#fff', weight: 5, className: 'prefecture-outline-halo'}).addTo(layer);
-        L.polyline(paths, {...style, color: '#6b3492', weight: 2.5, className: 'prefecture-outline-stroke'}).addTo(layer);
-      }
     }
+    // Flush the dedicated canvas synchronously so a selection/loading change
+    // cannot expose the previous prefecture for even one animation frame.
+    geography.redraw();
+    L.Util.cancelAnimFrame(renderer._redrawRequest);
+    renderer._redraw();
     note();
   }
   map.on('moveend', draw);
@@ -145,6 +189,7 @@ export function createPrefectureOutline(map, L, {onViewChange = () => {}} = {}) 
       } catch (_) { if (ticket === serial) {state = 'unavailable'; draw();} }
     },
     snapshot: () => ({code: area?.code || null, name: area?.name || null, state, approximate, boundaryView: !!stationView, rings: rings?.length || 0,
-      visiblePaths: paths.length, visibleVertices: paths.reduce((sum, path) => sum + path.length, 0), pane: 'prefectureOutlinePane'}),
+      visiblePaths: paths.length, visibleVertices: paths.reduce((sum, path) => sum + path.length, 0), pane: 'prefectureOutlinePane', visibleDots,
+      fillColor: state === 'ready' ? (document.body.classList.contains('official-geometry-view') ? '#e8e1f2' : 'rgba(144,110,188,.22)') : null}),
   };
 }

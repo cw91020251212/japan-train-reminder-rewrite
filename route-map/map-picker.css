@@ -586,6 +586,12 @@ body.journey-picker .selection-fields > * { flex-shrink:0; }
 /* Separate administrative outline: non-interactive canvas below railway layers. */
 .leaflet-prefectureOutline-pane,
 .leaflet-prefectureOutline-pane canvas { pointer-events: none !important; }
+/* With an active county, keep paper white and neutralise land-use colours in street tiles.
+   Only the tile pane is filtered: station markers, railway lines and labels above keep their colours. */
+#map:has(#prefecture-outline-key[data-outline-state="ready"]) { background-color: #fff; }
+#map:has(#prefecture-outline-key[data-outline-state="ready"]) .leaflet-tile-pane {
+  filter: grayscale(1) contrast(2) brightness(1.1);
+}
 #prefecture-outline-key {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   gap: 2px 8px; max-width: min(72vw, 310px); padding: 5px 8px;
@@ -596,10 +602,16 @@ body.journey-picker .selection-fields > * { flex-shrink:0; }
 #prefecture-outline-key[hidden] { display: none !important; }
 .prefecture-outline-title { overflow-wrap: anywhere; }
 .prefecture-outline-title::before {
-  content: ''; display: inline-block; width: 23px; margin-right: 6px;
-  border-top: 3px dashed #6b3492; vertical-align: middle;
+  content: ''; display: inline-block; width: 24px; height: 14px; margin-right: 6px;
+  vertical-align: middle; border-radius: 2px;
+  background: radial-gradient(circle at 4px 7px, #6b3492 1.6px, transparent 2px) 0 0 / 8px 14px repeat-x,
+    linear-gradient(#fff 50%, #e8e1f2 50%);
 }
+#prefecture-outline-key:not([data-outline-state="ready"]) .prefecture-outline-title::before { display: none; }
 #prefecture-outline-key small { grid-column: 1 / -1; font-size: 11px; color: #62516c; }
+@media (max-width: 600px) {
+  body:not([data-map-first]) #prefecture-outline-key { margin-bottom: 34px; }
+}
 #prefecture-outline-view {
   pointer-events: auto; min-height: 34px; min-width: 56px; padding: 4px 7px;
   background: #f5eefb; border: 1px solid #b8a5c8; border-radius: 6px;
